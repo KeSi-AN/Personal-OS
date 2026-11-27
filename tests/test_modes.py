@@ -105,7 +105,7 @@ def _nudge_world(home: Path, config: Config, monkeypatch: Any, front: Any) -> An
     monkeypatch.setattr(activity, "breakdown", lambda *_a, **_k: b)
     fake = SimpleNamespace(
         config=env.config, clock=env.clock, control_conn=env.conn, llm=None, last_nudge=None,
-        _fresh_config=lambda: env.config, _speak=lambda _c, _t: None,
+        _gpu_seen=None, _fresh_config=lambda: env.config, _speak=lambda _c, _t: None,
     )  # fmt: skip
     fake._nudge = lambda m, bb: daemon.Daemon._nudge(fake, m, bb)  # type: ignore[attr-defined]
     fake._nudge_due = lambda rt, now: daemon.Daemon._nudge_due(fake, rt, now)  # type: ignore[attr-defined]

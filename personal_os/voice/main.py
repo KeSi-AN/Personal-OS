@@ -961,6 +961,13 @@ class Voice:
                     self.next_request = change
                     return ""
                 return "I won't remember it."
+            from personal_os.projects import brief
+
+            project = brief.answer(conn, request, self.clock.now())
+            if project is not None:  # "what is X", "catch me up on X": its brief, instantly
+                if self.turn is not None and project[1]:
+                    self.turn["details"] = project[1]
+                return project[0]
             if kind == "ask" and about_my_past(request):
                 return self.recall(conn, request)  # the same answer `personal-os ask` gives
             if self.cfg.agent.enabled and self.provider() is not None:

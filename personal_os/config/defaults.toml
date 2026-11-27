@@ -212,6 +212,8 @@ user_name = ""             # how she addresses you; empty: no name
 # word, popups or spoken announcements. chill: wake word on, no nudges. Switch by voice
 # ("switch to gaming mode"), on the dashboard, or let gaming start by itself:
 auto_gaming = true         # gaming mode while a game is in front, and back 3 minutes after
+nudges = true              # work mode: "back to work?" when chill takes over (false: never)
+work_apps = ["claude", "brave"]  # opened by "get ready for work" / "activate work mode"
 
 [brief]
 on_start = true            # open the 24-hour brief in the browser when capture starts
@@ -223,3 +225,22 @@ min_gap_h = 6              # ... but not again within this many hours
 source = "youtube_music"   # youtube_music | spotify | youtube | any (whatever plays in the browser)
 open_in = "auto"           # auto: its installed app if there is one, else the website | app | browser
 default_query = ""         # "play music" with nothing open plays this search; empty: opens it and asks
+
+[projects]
+# Syncing reads each project's own docs (README, CLAUDE.md, build plans, backlogs, roadmaps:
+# an outline, not a copy) so Donna can say what a project is and what's next. It never runs
+# by itself unless you choose to: "sync my projects", the dashboard's Sync button, or here.
+sync = "manual"            # manual | daily (at sync_at, or the first chance after) | start
+sync_at = "09:00"
+remind = true              # a reminder on the island if you haven't synced yet today
+remind_after = "11:00"     # ... no earlier than this
+
+[telegram]
+# Donna on your phone through a Telegram bot you make (`personal-os telegram setup`): chat with
+# her while this PC is on ("activate work mode, I'll be at the desk in 5"), and get the digest
+# pushed so you can read it when the PC is off. Only your paired chat is answered. What she
+# sends you goes through Telegram's servers: nothing is sent unless you turn this on.
+enabled = false
+push = false               # the digest (briefing, last 24 hours, your projects) at push_at
+push_at = ["08:30", "21:00"]
+

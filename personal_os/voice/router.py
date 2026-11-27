@@ -509,7 +509,9 @@ def _system(low: str, now: datetime | None) -> Intent | None:
     if m and (n := _number(m[1])) is not None:
         return Intent([("set_brightness", {"percent": n})], f"Brightness {n}.")
     m = _MODE.fullmatch(low)
-    if m:
+    from personal_os.core import ready
+
+    if m and not ready.asked(low):  # "activate work mode" gets work ready (core/ready.py)
         from personal_os.core.modes import EFFECTS, normalize
 
         mode = normalize(m[1])

@@ -35,6 +35,9 @@ WATCHED = (
     "personal_os/voice/dialogue.py",
     "personal_os/projects/resolver.py",
     "personal_os/projects/sessions.py",
+    "personal_os/projects/brief.py",
+    "personal_os/projects/sync.py",
+    "personal_os/core/ready.py",
     "personal_os/llm/*.py",
     "personal_os/evals/cases.toml",
 )

@@ -130,6 +130,8 @@ class Daemon:
         )
         self.llm_status: dict[str, Any] = {"gate": "not checked yet"}
         self.pipeline_task: asyncio.Task[None] | None = None  # the capture writer, for health
+        self._sync_checked = False  # projects: the first check after start has been made
+        self._gpu_seen: bool | None = None  # keep_on_gpu as last applied (the dashboard's switch)
         self.restart_requested = False
         self.interfaces = use_platform  # web dashboard, tray (never in tests without a desktop)
         self.tray: Tray | None = None
@@ -173,6 +175,8 @@ class Daemon:
         servers = self._start_interfaces() if self.interfaces else []
         if cfg.llm.keep_on_gpu and self.interfaces:  # kept on the GPU from the start
             threading.Thread(target=self._apply_gpu, kwargs={"quiet": True}, daemon=True).start()
+        if self.interfaces:  # idles until you turn Telegram on (ADR-097)
+            threading.Thread(target=self._telegram_loop, name="pos-telegram", daemon=True).start()
         try:
             await self._control_loop()
         finally:
@@ -523,6 +527,69 @@ class Daemon:
         current = getattr(getattr(self._fresh_config(), section), name)
         set_value(key, not current)
 
+    # --- Telegram: Donna on your phone (integrations/telegram.py, ADR-097) ----------------------
+
+    def _telegram_loop(self) -> None:
+        from personal_os.integrations import telegram
+
+        held: dict[str, Any] = {}
+
+        def bridge_for() -> telegram.Bridge | None:
+            cfg = self._fresh_config()
+            if not cfg.telegram.enabled:
+                return None
+            tok = telegram.token()
+            if not tok:
+                return None
+            if held.get("token") != tok:
+                held["token"], held["api"] = tok, telegram.HttpApi(tok)
+            return telegram.Bridge(
+                cfg, self.clock, held["api"], lambda: open_db(cfg.db_path),
+                lambda text: self._remote_turn(cfg, text), lambda: self._remote_ready(cfg),
+            )  # fmt: skip
+
+        telegram.run(bridge_for, self.stop_event.is_set)
+
+    def _remote_executor(self, cfg: Config, conn: Any) -> Any:
+        """An executor for a turn from your phone: nobody is at the PC to say yes, so anything
+        that would ask is declined (tiers 0 and 1 still run)."""
+        from personal_os.actions.desktop import default_desktop
+        from personal_os.actions.executor import Executor
+        from personal_os.actions.tools import build_registry
+
+        return Executor(cfg, conn, self.clock, build_registry(cfg), default_desktop(),
+                        lambda _prompt: False, provider=self.llm)  # fmt: skip
+
+    def _remote_turn(self, cfg: Config, text: str) -> tuple[str, str]:
+        from personal_os.actions import agent
+        from personal_os.core import ready
+
+        conn = open_db(cfg.db_path)
+        try:
+            ex = self._remote_executor(cfg, conn)
+            if self.llm is None:  # no model: the rules that need none still answer
+                if ready.asked(text):
+                    return ready.get_ready(ex), ""
+                return "The local model is off, so from here I can do /brief and /ready.", ""
+            r = agent.chat_turn(text, ex, self.llm, source="telegram")
+        finally:
+            conn.close()
+        reply = r.reply or "Done."
+        held = [o.tool for o in r.outcomes if o.status in ("declined", "pending")]
+        if held:
+            reply += (f"\n\n({', '.join(sorted(set(held)))} needs your yes at the PC, so I "
+                      "didn't do it from here.)")  # fmt: skip
+        return reply, r.details or ""
+
+    def _remote_ready(self, cfg: Config) -> str:
+        from personal_os.core import ready
+
+        conn = open_db(cfg.db_path)
+        try:
+            return ready.get_ready(self._remote_executor(cfg, conn))
+        finally:
+            conn.close()
+
     # --- keeping the model on the GPU (the tray's checkbox) ------------------------------------
 
     def _gpu_state(self) -> bool:
@@ -530,6 +597,7 @@ class Daemon:
 
     def _toggle_gpu(self) -> None:
         self._toggle_setting("llm.keep_on_gpu")
+        self._gpu_seen = self._gpu_state()  # applied here, not again by the mode tick
         threading.Thread(target=self._apply_gpu, name="pos-gpu", daemon=True).start()
 
     def _apply_gpu(self, *, quiet: bool = False) -> None:
@@ -630,6 +698,12 @@ class Daemon:
 
         rt = self.config.runtime_dir
         now = self.clock.now()
+        fresh = self._fresh_config()
+        gpu = fresh.llm.keep_on_gpu
+        if self._gpu_seen is not None and gpu != self._gpu_seen:
+            # changed on the dashboard (or in config.toml): load or unload now
+            threading.Thread(target=self._apply_gpu, name="pos-gpu", daemon=True).start()
+        self._gpu_seen = gpu
         try:
             snap = now_mod.snapshot(self.config)
             front = next((w for w in snap.windows if w.front), None)
@@ -653,7 +727,8 @@ class Daemon:
             front_kind = activity.in_front(snap, cache)
             if front_kind not in (None, "chill") and nudge.showing(rt):
                 nudge.clear(rt)  # back at work: the "back to work?" is answered
-            if fx.nudge_chill_min and self._nudge_due(rt, now) and front_kind == "chill":
+            nudges = fx.nudge_chill_min and fresh.modes.nudges
+            if nudges and self._nudge_due(rt, now) and front_kind == "chill":
                 # Only while the chill is still in front: back at work already means no nudge.
                 b = activity.breakdown(self.control_conn, now - timedelta(minutes=20), now, cache)
                 chill = b.by_category.get("chill", 0)
@@ -812,11 +887,30 @@ class Daemon:
             if reassess_if_needed(self.jobs_conn, self.clock):
                 _log.info("projects re-decided under new rules")
             Resolver(self.jobs_conn, self.clock).resolve_pending()
+            self._project_sync_tick()
             if rebuild_sessions_too:
                 now = self.clock.now()
                 rebuild_sessions(self.jobs_conn, self.clock, now - timedelta(days=1), now)
         except Exception as exc:
             _log.warning("project jobs failed", extra={"fields": {"exc_type": type(exc).__name__}})
+
+    def _project_sync_tick(self) -> None:
+        """Sync projects when you chose to (config [projects]: at start, or daily), and if you
+        haven't synced yet today, say so once. Never by itself with the default "manual"."""
+        from personal_os.interfaces import alerts
+        from personal_os.projects import sync
+
+        cfg = self._fresh_config()
+        now = self.clock.now()
+        first, self._sync_checked = not self._sync_checked, True
+        if (first and cfg.projects.sync == "start") or sync.due(self.jobs_conn, cfg.projects, now):
+            report = sync.sync(self.jobs_conn, self.clock, cfg.runtime_dir)
+            fields = {"projects": report.projects, "changed": report.docs_changed}
+            _log.info("projects synced", extra={"fields": fields})
+        elif self.interfaces and sync.remind_due(self.jobs_conn, cfg.projects, now):
+            aid = f"{sync.ALERT_PREFIX}{now.astimezone():%Y%m%d}"
+            alerts.show(cfg, aid, "Projects", sync.REMINDER, now)
+            sync.reminded(self.jobs_conn, self.clock)
 
     async def _llm_loop(self) -> None:
         """Every minute: if the gate is open, summarise and embed in a worker thread. Runs beside

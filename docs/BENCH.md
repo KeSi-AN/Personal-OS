@@ -197,3 +197,100 @@ as "Rotten", "Saccharine" as "Sackarin", "Zulfe" as "ZOLF"), and "Claude" in rem
 adds a little randomness, so a spoken run differs slightly each time: the no-hints run heard
 "Chordus" right where the first one wrote "Cordis".
 
+
+## 2026-11-28 00:29: 48/50 pass, 2 slow, 0 wrong
+
+Model qwen3:4b, prompt read ahead. Median 0.0 s, 90th percentile 18.2 s.
+
+| group | right and in time | median |
+|---|---|---|
+| app | 4/4 | 0.1 s |
+| brief | 2/2 | 0.1 s |
+| browser | 1/1 | 7.9 s |
+| chat | 2/2 | 0.0 s |
+| greet | 3/3 | 0.0 s |
+| multi | 5/5 | 0.0 s |
+| music | 10/10 | 0.0 s |
+| page | 1/1 | 0.0 s |
+| projects | 10/11 | 0.1 s |
+| ready | 1/1 | 0.0 s |
+| recall | 1/2 | 26.4 s |
+| remind | 5/5 | 0.0 s |
+| rest | 2/2 | 0.0 s |
+| volume | 1/1 | 0.0 s |
+
+Not passing:
+
+- `recall-yesterday` (slow, 42.3 s): within 30 s (42.3 s)
+- `projects-latest-chordus` (slow, 38.1 s): within 30 s (38.1 s)
+
+## 2026-11-28 00:34: 49/50 pass, 1 slow, 0 wrong
+
+Model qwen3:4b, prompt read ahead. Median 0.0 s, 90th percentile 18.0 s.
+
+| group | right and in time | median |
+|---|---|---|
+| app | 4/4 | 0.1 s |
+| brief | 2/2 | 0.1 s |
+| browser | 1/1 | 7.6 s |
+| chat | 2/2 | 0.0 s |
+| greet | 3/3 | 0.0 s |
+| multi | 5/5 | 0.0 s |
+| music | 10/10 | 0.0 s |
+| page | 1/1 | 0.0 s |
+| projects | 11/11 | 0.1 s |
+| ready | 1/1 | 0.0 s |
+| recall | 1/2 | 26.6 s |
+| remind | 5/5 | 0.0 s |
+| rest | 2/2 | 0.0 s |
+| volume | 1/1 | 0.0 s |
+
+Not passing:
+
+- `recall-yesterday` (slow, 42.7 s): within 30 s (42.7 s)
+
+## 2026-11-28 00:38: 49/50 pass, 0 slow, 1 wrong
+
+Model qwen3:4b, prompt read ahead. Median 0.0 s, 90th percentile 18.8 s.
+
+| group | right and in time | median |
+|---|---|---|
+| app | 4/4 | 0.1 s |
+| brief | 2/2 | 0.1 s |
+| browser | 1/1 | 8.1 s |
+| chat | 2/2 | 0.0 s |
+| greet | 3/3 | 0.0 s |
+| multi | 5/5 | 0.0 s |
+| music | 10/10 | 0.0 s |
+| page | 1/1 | 0.0 s |
+| projects | 10/11 | 0.1 s |
+| ready | 1/1 | 0.0 s |
+| recall | 2/2 | 23.9 s |
+| remind | 5/5 | 0.0 s |
+| rest | 2/2 | 0.0 s |
+| volume | 1/1 | 0.0 s |
+
+Not passing:
+
+- `projects-leave-on` (fail, 19.4 s): reply ~personal (You left on the 'Donna finds her own misses' commit at 11-27 23:05, which updated DECISION)
+
+## 2026-11-28 00:42: 50/50 pass, 0 slow, 0 wrong
+
+Model qwen3:4b, prompt read ahead. Median 0.0 s, 90th percentile 19.1 s.
+
+| group | right and in time | median |
+|---|---|---|
+| app | 4/4 | 0.2 s |
+| brief | 2/2 | 0.0 s |
+| browser | 1/1 | 8.1 s |
+| chat | 2/2 | 0.0 s |
+| greet | 3/3 | 0.0 s |
+| multi | 5/5 | 0.0 s |
+| music | 10/10 | 0.0 s |
+| page | 1/1 | 0.0 s |
+| projects | 11/11 | 0.0 s |
+| ready | 1/1 | 0.0 s |
+| recall | 2/2 | 31.6 s |
+| remind | 5/5 | 0.0 s |
+| rest | 2/2 | 0.0 s |
+| volume | 1/1 | 0.0 s |

@@ -41,6 +41,7 @@ OWN_COMMIT_SQL = (
 
 # Higher = kept first when a pack is over its line budget.
 PRIORITY = {
+    "project doc": 110,  # what the project is and its plan (projects/docs.py)
     "your to-do": 100,
     "your note": 100,
     "saved source": 90,

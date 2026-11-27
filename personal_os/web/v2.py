@@ -16,6 +16,7 @@ The old dashboard (its home, timeline, projects and ask pages) was removed on 21
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -490,6 +491,7 @@ def project_page(
         f"<div class='grow'><h1>{e(p.name)}</h1></div>{resume}</div>"
         f"<p class='sub'>{e('Last worked ' + last.astimezone().strftime('%a %d %b, %H:%M') if last else 'Not worked on yet')}</p>"
         "<div class='grid'>"
+        f"{_about_card(conn, p, phone=phone)}"
         f"<div class='card'><h2>Time</h2><div class='big'>{dur(week_ms)}</div><div class='small muted'>this week · {dur(today_ms)} today</div>"
         f"{_state_html(state_note(conn, p.id))}</div>"
         f"<div class='card'><h2>To-dos</h2>{''.join(_todo_row(t, pn, phone=phone) for t in todos) or '<p class=\"muted small\">None yet.</p>'}{add_todo}</div>"
@@ -498,6 +500,32 @@ def project_page(
         f"<div class='card'><h2>This week</h2>{timeline}</div></div>"
     )  # fmt: skip
     return shell(p.name, "/p", body, phone=phone)
+
+
+def _about_card(conn: sqlite3.Connection, p: Any, *, phone: bool) -> str:
+    """What the project is (its README), its GitHub link, what's next by its plans and
+    backlog, and which docs that came from (projects/brief.py)."""
+    from personal_os.projects import brief, sync
+
+    b = brief.build(conn, p)
+    about = (f"<p>{e(b.about)}</p>" if b.about else
+             "<p class='muted small'>No description yet: sync your projects to read its README.</p>")  # fmt: skip
+    gh = (f"<div class='row'><b class='grow'>GitHub</b><a href='{e(b.github)}' target='_blank' rel='noreferrer'>"
+          f"{e(b.github.removeprefix('https://'))}</a></div>" if b.github else "")  # fmt: skip
+    steps = b.next_steps or b.todos
+    nxt = ("<div class='small muted' style='margin-top:8px'>Next</div>"
+           + "".join(f"<div class='row small'>{e(x)}</div>" for x in steps[:5]) if steps else "")  # fmt: skip
+    at = sync.last(conn)
+    docs_line = (", ".join(e(d) for d in b.doc_names) or "none found") + (
+        f" · synced {e(at.astimezone().strftime('%d %b %H:%M'))}" if at else " · never synced"
+    )
+    button = (
+        ""
+        if phone
+        else "<button class='link' onclick=\"act('/api/v2/projects/sync', {})\">Sync now</button>"
+    )
+    return (f"<div class='card wide'><h2>About</h2>{about}{gh}{nxt}"
+            f"<div class='row small muted' style='border:none'><span class='grow'>From its docs: {docs_line}</span>{button}</div></div>")  # fmt: skip
 
 
 def app_log(data_dir: Any, last: int = 3000) -> list[dict[str, Any]]:
@@ -636,24 +664,61 @@ def notes_page(state: Any, conn: sqlite3.Connection) -> str:
     return shell("Notes", "/notes", body)
 
 
+# The settings this page changes: key -> (card, label, hint, kind). "system.autostart" isn't
+# in config.toml: it's the Startup-folder entry (interfaces/autostart.py).
 SETTINGS = {
-    "voice.wake_word_enabled": ("Wake word", "Listen for “Donna” without the hotkey", "bool"),
-    "voice.popup": ("Popup", "Show each turn and full answers in a small window", "bool"),
-    "voice.followup_s": (
-        "Follow-up window",
-        "Seconds to keep listening after a reply (0 = off)",
-        "number",
-    ),
-    "voice.enabled": ("Voice", "Push-to-talk and spoken replies", "bool"),
-    "music.source": (
-        "Music from",
-        "“Play music”, pause, next and songs by name use only this (ADR-084)",
-        "choice",
-    ),
-    "music.open_in": ("Open music in", "Where to start it when nothing is open", "choice"),
-}
+    "system.autostart": ("General", "Start at logon",
+                         "Start Personal OS when you sign in to Windows. Off: you start it yourself", "bool"),
+    "brief.on_start": ("General", "24-hour brief at start",
+                       "Open the brief in the browser when Personal OS starts", "bool"),
+    "briefings.enabled": ("General", "Morning and evening briefings",
+                          "A short summary after 9:00 and 18:30", "bool"),
+    "llm.keep_on_gpu": ("General", "Keep the model on the GPU",
+                        "Faster answers; holds about 3 GB of video memory", "bool"),
+    "voice.enabled": ("Voice and popup", "Voice", "Push-to-talk and spoken replies", "bool"),
+    "voice.wake_word_enabled": ("Voice and popup", "Wake word",
+                                "Listen for “Donna” without the hotkey", "bool"),
+    "voice.tts": ("Voice and popup", "Her voice", "Which voice reads replies", "choice"),
+    "voice.popup": ("Voice and popup", "Popup",
+                    "Show each turn and full answers on screen. Off: voice only", "bool"),
+    "voice.popup_style": ("Voice and popup", "Popup style", "Where answers appear", "choice"),
+    "voice.island_idle": ("Voice and popup", "Island when idle",
+                          "What the island shows when nothing is happening", "choice"),
+    "voice.followup_s": ("Voice and popup", "Follow-up window",
+                         "Seconds to keep listening after a reply (0 = off)", "number"),
+    "modes.nudges": ("Work mode", "Back-to-work nudges",
+                     "In work mode, a nudge when chill takes 15 of the last 20 minutes", "bool"),
+    "modes.auto_gaming": ("Work mode", "Gaming mode by itself",
+                          "While a game is in front: model unloaded, quiet, no popups", "bool"),
+    "projects.sync": ("Projects", "Sync projects",
+                      "Read each project's README, plans and backlogs, and find new repos", "choice"),
+    "projects.sync_at": ("Projects", "Daily sync at", "With “once a day”: the first chance after",
+                         "time"),
+    "projects.remind": ("Projects", "Remind me to sync",
+                        "Once a day, if you haven't synced yet", "bool"),
+    "projects.remind_after": ("Projects", "Remind after", "Not before this time", "time"),
+    "api.lan.enabled": ("Phone", "Phone on the same Wi-Fi",
+                        "The dashboard on your phone at home; pair it under Privacy. "
+                        "Applies after a restart", "bool"),
+    "telegram.enabled": ("Phone", "Telegram",
+                         "Chat with Donna from anywhere while this PC is on, through your own bot",
+                         "bool"),
+    "telegram.push": ("Phone", "Send digests to Telegram",
+                      "Briefing, last 24 hours and your projects at 08:30 and 21:00, to read when "
+                      "the PC is off. They go through Telegram's servers", "bool"),
+    "music.source": ("Music", "Music from",
+                     "“Play music”, pause, next and songs by name use only this (ADR-084)", "choice"),
+    "music.open_in": ("Music", "Open music in", "Where to start it when nothing is open", "choice"),
+}  # fmt: skip
 # The values a "choice" setting can take, as shown.
 CHOICES = {
+    "voice.tts": [("piper", "Piper (on this PC)"), ("windows", "Windows"),
+                  ("speechify", "Speechify (online, needs its key)")],
+    "voice.popup_style": [("island", "The island, top of the screen"),
+                          ("corner", "A window in the corner")],
+    "voice.island_idle": [("hidden", "Nothing (hidden)"), ("pill", "A small pill")],
+    "projects.sync": [("manual", "Only when I ask"), ("daily", "Once a day"),
+                      ("start", "When Personal OS starts")],
     "music.source": [
         ("youtube_music", "YouTube Music"), ("spotify", "Spotify"), ("youtube", "YouTube"),
         ("any", "Whatever plays in the browser"),
@@ -663,6 +728,50 @@ CHOICES = {
         ("browser", "The website"),
     ],
 }  # fmt: skip
+CARDS = ["General", "Voice and popup", "Work mode", "Projects", "Phone", "Music"]
+_TIME = re.compile(r"^([01]?\d|2[0-3]):[0-5]\d$")
+
+
+def setting_value(cfg: Any, key: str) -> Any:
+    if key == "system.autostart":
+        from personal_os.interfaces import autostart
+
+        try:
+            return autostart.is_enabled()
+        except RuntimeError:
+            return False
+    value: Any = cfg
+    for part in key.split("."):
+        value = getattr(value, part)
+    return value
+
+
+def _control(key: str, kind: str, value: Any) -> str:
+    post = f"act('/api/v2/setting', {{key:'{key}', value:%s}}, false)"
+    if kind == "bool":
+        return (f"<input type='checkbox' style='width:auto' {'checked' if value else ''} "
+                f"onchange=\"{post % 'this.checked'}\">")  # fmt: skip
+    if kind == "choice":
+        opts = "".join(
+            f"<option value='{e(v)}'{' selected' if v == value else ''}>{e(shown)}</option>"
+            for v, shown in CHOICES[key]
+        )
+        return (f"<select style='width:auto;max-width:240px' onchange=\"{post % 'this.value'}\">"
+                f"{opts}</select>")  # fmt: skip
+    if kind == "time":
+        return (f"<input type='time' style='width:110px' value='{e(value)}' "
+                f"onchange=\"{post % 'this.value'}\">")  # fmt: skip
+    return (f"<input type='number' style='width:90px' value='{e(value)}' "
+            f"onchange=\"{post % 'Number(this.value)'}\">")  # fmt: skip
+
+
+def _sync_row(conn: sqlite3.Connection) -> str:
+    from personal_os.projects import sync
+
+    at = sync.last(conn)
+    when = at.astimezone().strftime("%d %b %H:%M") if at else "never"
+    return (f"<div class='row'><div class='grow'><b>Last synced</b><div class='small muted'>{e(when)}</div></div>"
+            "<button onclick=\"act('/api/v2/projects/sync', {})\">Sync now</button></div>")  # fmt: skip
 
 
 def settings_page(state: Any, conn: sqlite3.Connection) -> str:
@@ -670,28 +779,14 @@ def settings_page(state: Any, conn: sqlite3.Connection) -> str:
     from personal_os.config.loader import load_config
 
     cfg = load_config(state.home) if state.home else state.config
-    rows: list[str] = []  # voice
-    music_rows: list[str] = []
-    for key, (label, hint, kind) in SETTINGS.items():
-        section, name = key.split(".")
-        value = getattr(getattr(cfg, section), name)
-        if kind == "bool":
-            ctrl = (f"<input type='checkbox' style='width:auto' {'checked' if value else ''} "
-                    f"onchange=\"act('/api/v2/setting', {{key:'{key}', value:this.checked}}, false)\">")  # fmt: skip
-        elif kind == "choice":
-            opts = "".join(
-                f"<option value='{e(v)}'{' selected' if v == value else ''}>{e(shown)}</option>"
-                for v, shown in CHOICES[key]
-            )
-            ctrl = (f"<select style='width:auto;max-width:240px' "
-                    f"onchange=\"act('/api/v2/setting', {{key:'{key}', value:this.value}}, false)\">"
-                    f"{opts}</select>")  # fmt: skip
-        else:
-            ctrl = (f"<input type='number' style='width:90px' value='{e(value)}' "
-                    f"onchange=\"act('/api/v2/setting', {{key:'{key}', value:Number(this.value)}}, false)\">")  # fmt: skip
-        (music_rows if section == "music" else rows).append(
+    cards: dict[str, list[str]] = {c: [] for c in CARDS}
+    for key, (card, label, hint, kind) in SETTINGS.items():
+        ctrl = _control(key, kind, setting_value(cfg, key))
+        cards[card].append(
             f"<div class='row'><div class='grow'><b>{e(label)}</b><div class='small muted'>{e(hint)}</div></div>{ctrl}</div>"
-        )
+        )  # fmt: skip
+    cards["Projects"].append(_sync_row(conn))
+    cards["Phone"].append(telegram_rows(conn))
     browsers = control.connected(state.config.runtime_dir)
     classic = "".join(
         f"<div class='row'><a class='grow' href='{href}'>{e(label)}</a><span class='small muted'>{e(hint)}</span></div>"
@@ -704,13 +799,28 @@ def settings_page(state: Any, conn: sqlite3.Connection) -> str:
     )  # fmt: skip
     body = (
         "<h1>Settings</h1><p class='sub'>Changes apply within a few seconds.</p><div class='grid'>"
-        f"<div class='card'><h2>Voice</h2>{''.join(rows)}</div>"
-        f"<div class='card'><h2>Music</h2>{''.join(music_rows)}</div>"
-        f"<div class='card'><h2>Browser</h2><div>{e(', '.join(browsers) + ' connected' if browsers else 'No browser connected')}</div>"
+        + "".join(f"<div class='card'><h2>{e(c)}</h2>{''.join(rows)}</div>" for c, rows in cards.items())
+        + f"<div class='card'><h2>Browser</h2><div>{e(', '.join(browsers) + ' connected' if browsers else 'No browser connected')}</div>"
         "<div class='small muted'>Donna can open, play, read and (with your yes) click in it.</div></div>"
         f"<div class='card wide'><h2>Privacy, memory and more</h2>{classic}</div></div>"
     )  # fmt: skip
     return shell("Settings", "/settings", body)
+
+
+def telegram_rows(conn: sqlite3.Connection) -> str:
+    """Whether the bot is set up and a chat paired, with Pair and Send buttons."""
+    from personal_os.integrations import telegram
+
+    if not telegram.token():
+        return ("<div class='row small muted'>No bot yet. In a terminal: "
+                "<code>personal-os telegram setup</code> (it walks you through @BotFather).</div>")  # fmt: skip
+    paired = telegram.paired_chat(conn) is not None
+    state = "Your chat is paired." if paired else "Bot connected, no chat paired yet."
+    send = ("<button onclick=\"act('/api/v2/telegram/send', {})\">Send digest now</button>"
+            if paired else "")  # fmt: skip
+    return (f"<div class='row'><div class='grow small'>{e(state)}</div>"
+            "<button class='link' onclick=\"act('/api/v2/telegram/pair', {}, false)\">Pair a phone</button>"
+            f"{send}</div>")  # fmt: skip
 
 
 # --- api --------------------------------------------------------------------------------------
@@ -912,18 +1022,67 @@ def register(
     @app.post("/api/v2/setting")
     def v2_setting(body: SettingBody) -> dict[str, Any]:
         from personal_os.config.loader import set_value
+        from personal_os.interfaces import autostart
 
         if body.key not in SETTINGS:
             raise HTTPException(400, "not a setting this page changes")
-        kind = SETTINGS[body.key][2]
+        _card, label, _hint, kind = SETTINGS[body.key]
         value: Any
-        if kind == "choice":
+        if kind in ("choice", "time"):
             value = str(body.value)
-            if value not in {v for v, _ in CHOICES[body.key]}:
+            if kind == "choice" and value not in {v for v, _ in CHOICES[body.key]}:
                 raise HTTPException(400, "not one of the choices")
+            if kind == "time" and not _TIME.match(value):
+                raise HTTPException(400, "a time like 09:30")
         else:
             value = bool(body.value) if kind == "bool" else float(body.value)
         if kind == "number" and not 0 <= value <= 20:
             raise HTTPException(400, "between 0 and 20")
-        set_value(body.key, value, state.home)
-        return {"message": f"{SETTINGS[body.key][0]}: saved."}
+        if body.key == "system.autostart":
+            if value:
+                autostart.enable(state.home)
+            else:
+                autostart.disable()
+            return {"message": f"{label}: {'on' if value else 'off'}."}
+        state.config = set_value(body.key, value, state.home)
+        return {"message": f"{label}: saved."}
+
+    @app.post("/api/v2/telegram/pair")
+    def v2_telegram_pair() -> dict[str, Any]:
+        from personal_os.integrations import telegram
+
+        tok = telegram.token()
+        if not tok:
+            raise HTTPException(400, "set up the bot first: personal-os telegram setup")
+        with state.db() as conn:
+            code = telegram.new_pair_code(conn, state.clock)
+        try:
+            name = str(telegram.HttpApi(tok).me().get("username"))
+            how = f"open t.me/{name}?start={code} on your phone and press Start"
+        except telegram.TelegramError:
+            how = "send your bot"
+        return {"message": f"Within 10 minutes, {how}, or send it /pair {code}."}
+
+    @app.post("/api/v2/telegram/send")
+    def v2_telegram_send() -> dict[str, Any]:
+        from personal_os.integrations import telegram
+
+        tok = telegram.token()
+        with state.db() as conn:
+            chat = telegram.paired_chat(conn)
+            if not tok or chat is None:
+                raise HTTPException(400, "set up the bot and pair your chat first")
+            text = telegram.digest(conn, state.config, state.clock)
+        try:
+            telegram.HttpApi(tok).send(chat, text)
+        except telegram.TelegramError as exc:
+            raise HTTPException(502, f"Telegram: {exc}") from None
+        return {"message": "Sent to Telegram."}
+
+    @app.post("/api/v2/projects/sync")
+    def v2_projects_sync() -> dict[str, Any]:
+        from personal_os.projects import sync
+
+        with state.db() as conn:
+            report = sync.sync(conn, state.clock, state.config.runtime_dir)
+        return {"message": report.said()}

@@ -392,6 +392,23 @@ def _commitments_by_rules(request: str, executor: Executor, out: AgentReply) -> 
         out.reply, out.details = commitments.answer(executor.conn, executor.clock.now())
         out.trace.append("answered from the commitments list (no model)")
         return out
+    from personal_os.core import ready
+    from personal_os.projects import brief, sync
+
+    if ready.asked(request):  # "activate work mode", "I'll be at the desk in 5"
+        out.reply = ready.get_ready(executor)
+        out.trace.append("got work ready by rules (no model)")
+        return out
+    if sync.asked(request):  # "sync my projects": read their docs now (about a second)
+        report = sync.sync(executor.conn, executor.clock, executor.runtime_dir)
+        out.reply = report.said()
+        out.trace.append("synced projects (no model)")
+        return out
+    project = brief.answer(executor.conn, request, executor.clock.now())
+    if project is not None:  # "what is X", "what's next on X": from its docs and work, instantly
+        out.reply, out.details = project
+        out.trace.append("answered from the project's brief (no model)")
+        return out
     return None
 
 

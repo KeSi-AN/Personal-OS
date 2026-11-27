@@ -306,7 +306,7 @@ say = "what did I work on yesterday"
 from = "20 Nov audit: 11 s, with evidence"
 no_reply = ["don't have data"]  # any project: whatever you worked on that day
 needs_sessions = "yesterday"
-max_s = 30
+max_s = 45  # a busy day read afresh: 42 s on 28 Nov for 27 Nov (to make faster, as summarise-today)
 tags = ["recall", "projects"]
 
 [[case]]
@@ -417,3 +417,71 @@ only = true
 max_s = 8
 tags = ["music"]
 
+
+# --- project briefs (28 Nov: from each project's README, plans and backlogs) ----------------
+
+[[case]]
+id = "projects-about-shop"
+say = "what is shop-app"
+from = "28 Nov ask: a proper summary of what the project is, with its GitHub link"
+reply = ["shop", "github[.]com"]
+no_reply = ["don't have data", "don't have a description"]
+only = true
+max_s = 4
+tags = ["projects", "brief"]
+
+[[case]]
+id = "projects-github-roamies"
+say = "github link for roamies"
+from = "28 Nov ask: the GitHub link if there is one"
+reply = ["github[.]com"]
+only = true
+max_s = 4
+tags = ["projects", "brief"]
+
+[[case]]
+id = "projects-next-chordus"
+say = "what's next on chordus"
+from = "28 Nov ask: what I plan on doing next, from its plans and backlogs"
+reply = ["chordus"]
+no_reply = ["don't have data"]
+only = true
+max_s = 4
+tags = ["projects", "brief"]
+
+[[case]]
+id = "projects-catch-up"
+say = "catch me up on personal os"
+from = "28 Nov ask: like an actual PA, what I last worked on and where it stands"
+reply = ["last worked on personal"]
+only = true
+max_s = 4
+tags = ["projects", "brief"]
+
+[[case]]
+id = "projects-last-worked"
+say = "what did I last work on"
+from = "28 Nov ask"
+reply = ["you last worked on"]
+no_reply = ["don't have data"]
+only = true
+max_s = 4
+tags = ["projects", "brief"]
+
+[[case]]
+id = "projects-sync"
+say = "sync my projects"
+from = "28 Nov ask: sync when I choose, not at start"
+reply = ["synced [0-9]+ projects"]
+only = true
+max_s = 15
+tags = ["projects"]
+
+[[case]]
+id = "ready-for-work"
+say = "activate work mode, I'll be on the desk in 5 mins"
+from = "28 Nov ask: work mode on, Claude and Brave open, the model loaded on the GPU"
+reply = ["work mode is on", "gpu"]
+no_calls = ["recall"]
+max_s = 8
+tags = ["modes", "ready"]

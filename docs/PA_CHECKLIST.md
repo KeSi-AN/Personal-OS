@@ -17,6 +17,7 @@ chooses worse from a longer menu).
 | Timers and countdowns ("set a timer for 10 minutes", "how long's left?", "cancel the timer") | ❌ | a timer is a reminder with no message and a "time's up" alert; "how long's left" by rules | **1** |
 | What time / day / date is it | ◐ | time by rules; date and "what's the date on Friday" missing | 2 |
 | Time zones ("what time is it in London") | ❌ | rules over `zoneinfo`, no network | 3 |
+| Get my desk ready ("activate work mode, I'll be there in 5") | ✅ | rules: work mode, work apps, model loaded (ADR-097) | |
 | Focus sessions ("focus for 50 minutes", pomodoro) | ◐ | work mode plus a timer, nudges held off till it ends, a break offered after | 2 |
 | A plan for the day ("what's on today") | ◐ | the briefing; add the day's reminders, overdue to-dos and calendar in one spoken answer | 2 |
 
@@ -38,6 +39,7 @@ chooses worse from a longer menu).
 | Capability | Donna | How it would work | Priority |
 |---|---|---|---|
 | What did I do, where did I leave off, how long on X | ✅ | recall with evidence; project questions (ADR-089, 092) | |
+| What is project X, its GitHub link, what's next on it | ✅ | rules over its README, plans and backlogs, synced when you choose (ADR-097) | |
 | General questions, writing help | ✅ | the model | |
 | Quick sums and conversions ("15% of 2,400", "5 miles in km") | ◐ | the model can, slowly and sometimes wrong; a small safe calculator rule is instant | **1** |
 | Search the web, read the page in front | ✅ | browser tools | |
@@ -49,6 +51,7 @@ chooses worse from a longer menu).
 | Capability | Donna | How it would work | Priority |
 |---|---|---|---|
 | Calendar today, unread mail | ◐ | Google, read-only and opt-in (not connected yet) | 2 |
+| Reach me on my phone: chat while the PC is on, read summaries when it's off | ✅ | your own Telegram bot, opt-in (ADR-097, docs/PHONE.md) | |
 | Send a message ("tell Mum I'm late") | ❌ | WhatsApp Web through the browser, always confirmed | 3 |
 | Add a calendar event | ❌ | needs Google write access: a decision of its own | 3 |
 

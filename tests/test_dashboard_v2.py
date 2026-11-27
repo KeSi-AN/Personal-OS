@@ -141,6 +141,57 @@ def test_the_music_source_is_picked_on_settings(site: Site, home: Path):  # noqa
     )
 
 
+def test_settings_has_the_switches_you_asked_for(site: Site, home: Path, monkeypatch: Any):  # noqa: F811
+    """28 Nov: popup on and off, start at logon, keep on GPU, nudges and project sync, each a
+    switch on Settings; start at logon is the Startup entry, never config.toml."""
+    from personal_os.config.loader import load_config
+    from personal_os.interfaces import autostart
+
+    entry = home / "startup" / "PersonalOS.vbs"
+    monkeypatch.setattr(autostart, "entry_path", lambda: entry)
+    site.login()
+    page = site.client.get("/settings").text
+    for label in ("Start at logon", "Popup", "Popup style", "Keep the model on the GPU",
+                  "Back-to-work nudges", "Sync projects", "Remind me to sync", "Sync now"):  # fmt: skip
+        assert label in page, label
+    assert site.post("/api/v2/setting", {"key": "system.autostart", "value": True}).is_success
+    assert entry.exists()
+    assert "Start at logon" in site.client.get("/settings").text
+    assert site.post("/api/v2/setting", {"key": "system.autostart", "value": False}).is_success
+    assert not entry.exists()
+    for key, value in [("voice.popup", False), ("voice.popup_style", "corner"),
+                       ("modes.nudges", False), ("llm.keep_on_gpu", True),
+                       ("projects.sync", "daily"), ("projects.sync_at", "08:15")]:  # fmt: skip
+        assert site.post("/api/v2/setting", {"key": key, "value": value}).is_success, key
+    cfg = load_config(home)
+    assert (cfg.voice.popup, cfg.voice.popup_style, cfg.modes.nudges) == (False, "corner", False)
+    assert (cfg.llm.keep_on_gpu, cfg.projects.sync, cfg.projects.sync_at) == (
+        True,
+        "daily",
+        "08:15",
+    )
+    assert (
+        site.post("/api/v2/setting", {"key": "projects.sync_at", "value": "25:00"}).status_code
+        == 400
+    )
+    assert (
+        site.post("/api/v2/setting", {"key": "projects.sync", "value": "hourly"}).status_code == 400
+    )
+
+
+def test_sync_now_and_the_project_about_card(site: Site, home: Path, tmp_path: Path):  # noqa: F811
+    root = tmp_path / "shop"
+    root.mkdir()
+    (root / "README.md").write_text("# Shop\n\nA billing app for a small clothing shop.\n", "utf-8")
+    pid = add_project(site.conn, site.clock, "shop-app", [str(root)], []).id
+    site.login()
+    assert "never synced" in site.client.get(f"/p/{pid}").text
+    r = site.post("/api/v2/projects/sync")
+    assert r.is_success and r.json()["message"].startswith("Synced 1 project: 1 doc changed")
+    page = site.client.get(f"/p/{pid}").text
+    assert "A billing app for a small clothing shop." in page and "README.md" in page
+
+
 def test_chat_on_the_dashboard(home: Path, config: Config):
     def responder(system: str, user: str, schema: Any) -> Any:
         return {"decide": "answer", "calls": [], "reply": "Hello from Donna.", "details": "- one"}

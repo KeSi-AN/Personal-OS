@@ -219,6 +219,9 @@ class ModesConfig(_Section):
     """Work, gaming and chill (core/modes.py)."""
 
     auto_gaming: bool = True  # gaming mode while a game is in front, and back afterwards
+    nudges: bool = True  # work mode's "back to work?" when chill takes over
+    # "Get ready for work" / "activate work mode" (core/ready.py) opens these (open_app names)
+    work_apps: list[str] = ["claude", "brave"]
 
 
 class BriefConfig(_Section):
@@ -251,6 +254,34 @@ class MusicConfig(_Section):
     default_query: str = Field("", max_length=200)
 
 
+class ProjectsConfig(_Section):
+    """Syncing projects: reading their docs (projects/docs.py) and checking their repos."""
+
+    sync: Literal["manual", "daily", "start"] = "manual"  # never by itself unless you choose
+    sync_at: str = Field("09:00", pattern=r"^\d{1,2}:\d{2}$")  # "daily": the first chance after
+    remind: bool = True  # if not synced yet today, say so once
+    remind_after: str = Field("11:00", pattern=r"^\d{1,2}:\d{2}$")  # ... from this time
+
+
+class TelegramConfig(_Section):
+    """Donna on Telegram (integrations/telegram.py, ADR-097): chat from your phone while the PC
+    is on, and summaries pushed to it so you can read them when it's off. Off unless you set
+    it up (`personal-os telegram setup`); the bot's token is in Windows Credential Manager."""
+
+    enabled: bool = False
+    push: bool = False  # send the digest at push_at (it leaves this PC through Telegram)
+    push_at: list[str] = ["08:30", "21:00"]
+
+    @field_validator("push_at")
+    @classmethod
+    def _times(cls, v: list[str]) -> list[str]:
+        import re
+
+        if any(not re.fullmatch(r"([01]?[0-9]|2[0-3]):[0-5][0-9]", t) for t in v):
+            raise ValueError("push_at times look like 08:30")
+        return v
+
+
 class Config(_Section):
     data_dir: Path
     watched_roots: list[Path] = []
@@ -266,6 +297,8 @@ class Config(_Section):
     modes: ModesConfig = ModesConfig()
     brief: BriefConfig = BriefConfig()
     music: MusicConfig = MusicConfig()
+    projects: ProjectsConfig = ProjectsConfig()
+    telegram: TelegramConfig = TelegramConfig()
 
     @property
     def db_path(self) -> Path:

@@ -88,6 +88,26 @@ def projects_list(
     typer.echo(f"\nunassigned events (last {days} days): {unassigned}. See `personal-os inbox`.")
 
 
+@projects_app.command("sync")
+def projects_sync(db: DbOption = None) -> None:
+    """Find new repos and read each project's docs (README, plans, backlogs) for its brief."""
+    from personal_os.projects import sync
+
+    conn, _ = _conn(db)
+    report = sync.sync(conn, SystemClock(), _config().runtime_dir)
+    typer.echo(report.said())
+
+
+@projects_app.command("brief")
+def projects_brief(project: str, db: DbOption = None) -> None:
+    """What a project is, where it's on GitHub, what you last did and what's next."""
+    from personal_os.projects import brief
+
+    conn, _ = _conn(db)
+    p = _project_or_exit(conn, project)
+    typer.echo(brief.build(conn, p).details(SystemClock().now()))
+
+
 @projects_app.command("add")
 def projects_add(
     name: str,
