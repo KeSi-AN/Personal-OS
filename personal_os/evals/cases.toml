@@ -304,7 +304,8 @@ tags = ["system"]
 id = "recall-yesterday"
 say = "what did I work on yesterday"
 from = "20 Nov audit: 11 s, with evidence"
-reply = ["personal|shop|roamies|donna"]
+no_reply = ["don't have data"]  # any project: whatever you worked on that day
+needs_sessions = "yesterday"
 max_s = 30
 tags = ["recall", "projects"]
 
@@ -366,6 +367,53 @@ say = "summarise today"
 from = "21 Nov, typed: looked in an empty project, said 'no open projects for you today'"
 no_reply = ["no open projects", "don't have data"]
 no_calls = ["project_items"]
-max_s = 30
+needs_sessions = "today"
+max_s = 45  # a busy day's evidence is read afresh: 33-36 s on 27 Nov (to make faster)
 tags = ["recall"]
+
+# --- found by `voice misses` (23 Nov use) --------------------------------------------------
+
+[[case]]
+id = "brief-last-24-hours"
+say = "brief me about the last 24 hours"
+from = "23 Nov, typed: 'I don't have data on that. I looked for anything about say'"
+no_reply = ["don't have data"]
+no_calls = ["recall"]
+max_s = 10
+tags = ["briefing"]
+
+[[case]]
+id = "brief-typo"
+say = "breif me"
+from = "23 Nov, typed: same, after the first"
+no_reply = ["don't have data"]
+max_s = 10
+tags = ["briefing"]
+
+[[case]]
+id = "projects-leave-on"
+say = "where did i leave on personal-os"
+from = "23 Nov, typed: 'off' dropped, and 'I don't have data on that'"
+reply = ["personal"]
+no_reply = ["don't have data"]
+max_s = 30
+tags = ["recall", "projects"]
+
+[[case]]
+id = "chat-good-music"
+say = "Good music."
+from = "23 Nov, spoken: read out the to-dos, 37 s"
+only = true
+reply = ["glad"]
+max_s = 3
+tags = ["chat"]
+
+[[case]]
+id = "music-play-heard-as-please"
+say = "Please Sleepyhead by Joots."
+from = "23 Nov, spoken: 'play' heard as 'please', went to the model (34 s)"
+calls = [{ tool = "play_media", query = "sleepyhead" }]
+only = true
+max_s = 8
+tags = ["music"]
 

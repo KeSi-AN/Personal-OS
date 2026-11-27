@@ -160,9 +160,32 @@ class Bench:
         with contextlib.suppress(Exception):  # the answer doesn't matter, only the reading
             provider.chat_json(SYSTEM, user, SessionSummary, max_tokens=16)
 
+    def has_sessions(self, day: str) -> bool:
+        """Sessions in the data copy for "today" or "yesterday" (local days)."""
+        from datetime import timedelta as td
+
+        from personal_os.core.clock import to_ms
+        from personal_os.projects.sessions import day_bounds
+        from personal_os.storage.db import open_db
+
+        now = datetime.now().astimezone()
+        start, end = day_bounds(now - td(days=1) if day == "yesterday" else now)
+        conn = open_db(self.cfg.db_path)
+        try:
+            row = conn.execute(
+                "SELECT 1 FROM sessions WHERE ts_start < ? AND ts_end >= ? LIMIT 1",
+                (to_ms(end), to_ms(start)),
+            ).fetchone()
+        finally:
+            conn.close()
+        return row is not None
+
     def run(self, case: Case) -> Result:
         from personal_os.voice import rest
 
+        if case.needs_sessions and not self.has_sessions(case.needs_sessions):
+            why = Check(f"no sessions {case.needs_sessions} in your data", True)
+            return Result(case.id, case.say, "skip", "", "", 0.0, [why], [], [], [], [])
         v, rt = self.voice, self.cfg.runtime_dir
         rest.end_rest(rt)
         v.convo.clear()
@@ -255,7 +278,7 @@ def selected(cases: list[Case], only: list[str]) -> list[Case]:
 
 
 def line(r: Result) -> str:
-    mark = {"pass": "PASS", "slow": "SLOW", "fail": "FAIL"}[r.verdict]
+    mark = {"pass": "PASS", "slow": "SLOW", "fail": "FAIL", "skip": "SKIP"}[r.verdict]
     out = f"{mark}  {r.id:<28} {r.total_s:>5.1f} s  {r.route:<10} {r.reply[:70]!r}"
     if r.heard and r.heard.strip(" .").lower() != r.said.strip(" .?").lower():
         out += f"\n        heard: {r.heard!r}"
@@ -284,7 +307,9 @@ def summary(results: list[Result], model: str, primed: bool, busy_: bool = False
     when = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
     busy = ", a background summary before each case" if busy_ else ""
     head = (
-        f"## {when}: {count('pass')}/{n} pass, {count('slow')} slow, {count('fail')} wrong\n\n"
+        f"## {when}: {count('pass')}/{n} pass, {count('slow')} slow, {count('fail')} wrong"
+        + (f", {count('skip')} skipped (no data that day)" if count("skip") else "")
+        + "\n\n"
         f"Model {model}, prompt {'read ahead' if primed else 'not read ahead'}{busy}. Median "
         f"{statistics.median(times) if times else 0:.1f} s, 90th percentile {p90:.1f} s.\n\n"
         "| group | right and in time | median |\n|---|---|---|\n" + "\n".join(rows) + "\n"
@@ -406,12 +431,12 @@ def main(argv: list[str] | None = None, *, emit: Callable[[str], None] = print) 
 
         flags = [f for f, on in (("spoken", args.spoken), ("busy", args.busy),
                                  ("cold", args.cold)) if on]  # fmt: skip
-        passed = sum(r.verdict == "pass" for r in results)
+        passed = sum(r.verdict in ("pass", "skip") for r in results)
         gate.record(real.data_dir / "bench", passed=passed, total=len(results), flags=flags)
     if args.out:
         with args.out.open("a", encoding="utf-8") as f:
             f.write("\n" + text)
-    return 0 if all(r.verdict == "pass" for r in results) else 2
+    return 0 if all(r.verdict in ("pass", "skip") for r in results) else 2
 
 
 if __name__ == "__main__":

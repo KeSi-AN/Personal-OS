@@ -1741,7 +1741,7 @@ def spoken(reply: str) -> str:
 
 
 HISTORY = "voice_history.jsonl"
-HISTORY_KEEP = 30
+HISTORY_KEEP = 500  # about a week of use: enough for `voice misses` (evals/misses.py)
 
 
 def record_history(runtime_dir: Path, entry: dict[str, Any]) -> None:

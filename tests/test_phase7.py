@@ -425,12 +425,12 @@ def test_stale_voice_status_reads_as_not_running(tmp_path: Path):
     assert s["state"] == "not running" and s["running"] is False
 
 
-def test_voice_history_keeps_the_last_30(tmp_path: Path):
+def test_voice_history_keeps_the_last_history_keep(tmp_path: Path):
     from personal_os.voice.main import HISTORY_KEEP, history, record_history
 
     for i in range(HISTORY_KEEP + 5):
         record_history(tmp_path, {"heard": f"phrase {i}"})
-    kept = history(tmp_path, 100)
+    kept = history(tmp_path, HISTORY_KEEP + 10)
     assert len(kept) == HISTORY_KEEP and kept[-1]["heard"] == f"phrase {HISTORY_KEEP + 4}"
 
 

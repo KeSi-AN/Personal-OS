@@ -130,6 +130,18 @@ _OPEN_SOURCE = re.compile(
 )
 
 
+# "Please Sleepyhead by Joots": "play" heard as "please" (27 Nov, and on the spoken bench).
+# Only a title *by* someone counts: "please open brave" isn't a song.
+_PLEASE_SONG = re.compile(
+    r"^please\s+(?P<q>(?!(?:open|close|show|stop|tell|set|remind|send|call|turn|finish|do|"
+    r"submit|make|get|check|fix|write|book|pay)\b)\S.*?\s+by\s+"
+    # ...and "by" names someone, not a time ("finish the report by friday")
+    r"(?!(?:\d|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|"
+    r"today|noon|midnight|eod|end|next|this)\b).+?)\W*$",
+    re.I,
+)
+
+
 def song_request(text: str) -> tuple[str, str] | None:
     """ "play blood sport by sleep token on youtube music" -> ("blood sport by sleep token",
     "youtube music"); "music" when no service is named (your chosen source). None when it isn't
@@ -137,10 +149,14 @@ def song_request(text: str) -> tuple[str, str] | None:
     this (4-5 s, and once it opened YouTube and searched by hand: 20 Nov bench)."""
     from personal_os.context.route import normalize, strip_polite, strip_wake
 
-    t = strip_polite(normalize(strip_wake(text))).strip()
+    raw = normalize(strip_wake(text)).strip()
+    t = strip_polite(raw).strip()
     m = _PLAY_SONG.match(t)
     if m is None:
-        return None
+        heard_as_please = _PLEASE_SONG.match(raw)
+        if heard_as_please is None or _NOT_A_SONG.search(heard_as_please["q"]):
+            return None
+        return heard_as_please["q"].strip(" ,.-:'\""), "music"
     query = m["q"].strip(" ,.-:'\"")
     if len(query) < 2 or _NOT_A_SONG.search(query):
         return None

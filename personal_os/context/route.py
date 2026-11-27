@@ -13,9 +13,13 @@ from personal_os.context.memory import parse_remember
 Route = Literal["stop", "briefing", "remember", "do", "ask", "chat"]
 
 _STOP = re.compile(r"^\s*(stop|cancel|never ?mind|be quiet|shut up|quiet)\W*$", re.I)
+# "Brief me", "breif me" (typed in a hurry), "brief me about the last 24 hours" (27 Nov: the
+# last two went to recall, which said "I don't have data on that").
 _BRIEFING = re.compile(
-    r"^\s*(good morning|morning|brief me|briefing|daily briefing|morning briefing|"
-    r"end of (the )?day|evening summary|wrap up( the day)?|how was my day)\W*$",
+    r"^\s*(good morning|morning|br(?:ie|ei)f me|br(?:ie|ei)fing|daily br(?:ie|ei)fing|"
+    r"morning br(?:ie|ei)fing|end of (the )?day|evening summary|wrap up( the day)?|how was my day)"
+    r"(?:\s+(?:about|for|on|of|over)\s+(?:the\s+)?(?:last\s+24\s+hours|last\s+day|today|my\s+day|"
+    r"the\s+day))?\W*$",
     re.I,
 )
 # Requests start with a verb. Not "do": "do I have ...?" is a question.
@@ -57,7 +61,9 @@ _CHAT_PHRASE = (
     r"thanks|thank you|thank you so much|thanks a lot|thanks a ton|cheers|ok|okay|"
     r"cool|great|nice|perfect|awesome|got it|bye|goodbye|good night|see you|see ya|later|"
     r"you there|are you there|that'?s all|that'?s it|that is all|that'?ll be all|"
-    r"nothing else|i'?m good|all good|no thanks|no thank you|that'?s enough for now)"
+    r"nothing else|i'?m good|all good|no thanks|no thank you|that'?s enough for now|"
+    r"(?:good|nice|great|cool|awesome|lovely)\s+(?:music|song|track|one|choice|pick)|"
+    r"i\s+love\s+(?:this|that)(?:\s+(?:song|track|one))?|this\s+is\s+(?:good|great|nice))"
 )
 _CHAT = re.compile(
     rf"^\W*{_CHAT_PHRASE}(?:\W+(?:and\s+|so\s+)?{_CHAT_PHRASE})*(?:\W+donna)?\W*$", re.I
@@ -169,6 +175,10 @@ def chat_reply(text: str) -> str:
     if re.search(r"that'?s (all|it)|that is all|that'?ll be all|nothing else|i'?m good|"
                  r"no thank|enough for now", t):  # fmt: skip
         return "Okay. I'm here if you need me."
+    if re.search(
+        r"\b(music|song|track|choice|pick)\b|love (this|that)|this is (good|great|nice)", t
+    ):
+        return "Glad you like it."  # "Good music." (27 Nov: she read out the to-dos, 37 s)
     if re.search(r"thank|cheers", t):
         return "You're welcome."
     if re.search(r"\b(bye|goodbye|good night|see you|see ya|later)\b", t):

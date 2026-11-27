@@ -107,7 +107,9 @@ _INTENTS: list[tuple[Intent, re.Pattern[str]]] = [
     (
         "leave_off",
         re.compile(
-            r"\b(left off|leave off|where was i|where am i|pick (it )?(back )?up|resume|"
+            # "where did i leave on personal-os": "off" dropped (27 Nov: "I don't have data")
+            r"\b(left off|leave off|left it|leave it|where did i (leave|stop)|where was i|"
+            r"where am i|pick (it )?(back )?up|resume|"
             r"last (thing|time) i (did|worked|was)|"
             r"where (do|should|can|shall) i (begin|start|continue|pick up)|"
             r"where to (begin|start|continue)|what('s| is| should be) next|what do i do next|"

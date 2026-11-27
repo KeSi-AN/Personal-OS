@@ -49,6 +49,9 @@ class Case:
     silent: bool = False  # no reply is right ("stop")
     max_s: float = 15.0
     tags: list[str] = field(default_factory=list)
+    # "today" / "yesterday": the case is about work on that day, so with no sessions in your
+    # data then (Personal OS off, a day away) it's skipped, not failed: "no data" is right then.
+    needs_sessions: str = ""
 
 
 def load(path: Path = CASES) -> list[Case]:
@@ -145,7 +148,7 @@ def score(case: Case, run: Run) -> list[Check]:
 
 
 def verdict(checks: list[Check]) -> str:
-    """pass; slow (right, but over its time); fail (wrong)."""
+    """pass; slow (right, but over its time); fail (wrong). ("skip" is set by the bench.)"""
     failed = [c for c in checks if not c.ok]
     if not failed:
         return "pass"

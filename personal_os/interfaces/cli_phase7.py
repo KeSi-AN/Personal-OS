@@ -246,6 +246,26 @@ def voice_log(last: Annotated[int, typer.Option(help="How many exchanges.")] = 1
             typer.echo(f"          ERROR: {x['error']}")
 
 
+@voice_app.command("misses")
+def voice_misses(
+    days: Annotated[float, typer.Option(help="How far back, in days.")] = 1.0,
+    cases: Annotated[
+        bool,
+        typer.Option("--cases", help="Draft bench cases for them (bench/proposed_cases.toml)."),
+    ] = False,
+) -> None:
+    """Turns that likely went wrong: rephrased, gave up, unheard, slow (evals/misses.py)."""
+    from personal_os.evals import misses
+
+    cfg = _config()
+    found, since = misses.recent(cfg.runtime_dir, days)
+    typer.echo(misses.report(found, since))
+    if cases and found:
+        path = cfg.data_dir / "bench" / "proposed_cases.toml"
+        n = misses.draft_cases(found, path)
+        typer.echo(f"\n{n} new case draft(s) in {path}: say what she should have done in each.")
+
+
 @voice_app.command("popup")
 def voice_popup(
     demo: Annotated[

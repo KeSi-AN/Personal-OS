@@ -122,3 +122,13 @@ def test_rules_only_cases_run_through_the_real_turn_code(
         b = bench_mod.Bench(cfg, [YTM], ref, prime=False)
         result = b.run(case)
     assert result.verdict == verdict_is, (result.reply, [c for c in result.failed])
+
+
+def test_a_case_about_a_day_with_no_data_is_skipped(config: Config):
+    cfg = config.model_copy(update={"llm": config.llm.model_copy(update={"enabled": False})})
+    cfg.runtime_dir.mkdir(parents=True, exist_ok=True)
+    ref = [World([YTM])]
+    with patched(ref):
+        b = bench_mod.Bench(cfg, [YTM], ref, prime=False)
+        r = b.run(Case("y", "what did I work on yesterday", needs_sessions="yesterday"))
+    assert r.verdict == "skip" and "no sessions yesterday" in r.checks[0].name
