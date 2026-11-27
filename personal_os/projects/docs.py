@@ -175,8 +175,17 @@ def about(docs: list[Doc]) -> str:
             if d.kind == "about" and Path(d.path).name.lower().startswith(name):
                 paras = [p.strip() for p in d.outline.split("\n\n") if p.strip()]
                 body = [p for p in paras[1:] if len(p) > 30] or paras
-                return body[0][:400] if body else ""
+                return plain(body[0])[:400] if body else ""
     return ""
+
+
+_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+
+
+def plain(text: str) -> str:
+    """Markdown as words: links become their text; bold, italics and code marks go."""
+    t = _LINK.sub(r"\1", " ".join(text.split()))
+    return re.sub(r"\*\*|__|`", "", t).strip()
 
 
 _BACKLOG = re.compile(r"(backlog|todo|to-do|next|future|improvement|ideas)", re.I)

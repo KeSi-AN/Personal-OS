@@ -260,3 +260,15 @@ def test_the_agent_answers_project_questions_and_syncs_without_the_model(
     r = agent.chat_turn("what's next on shop-app", env.ex, FakeProvider(no_model), source="chat")
     assert r.reply.startswith("Next on shop-app: Sizes on the stock screen")
     assert "shop-app" in r.details
+
+
+def test_the_description_is_words_not_markdown(tmp_path: Path):
+    root = tmp_path / "s"
+    root.mkdir()
+    (root / "README.md").write_text(
+        "# Shop\n\nOffline billing. The plan is in [`docs/PLAN.md`](docs/PLAN.md). "
+        "**This is build 0.5.**\n",
+        encoding="utf-8",
+    )
+    about = docs.about(docs.read(root))
+    assert about == "Offline billing. The plan is in docs/PLAN.md. This is build 0.5."
