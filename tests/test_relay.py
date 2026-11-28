@@ -102,6 +102,7 @@ def test_the_token_and_key_are_different_and_the_pairing_holds_the_secret():
 
 def test_the_url_must_be_https():
     assert relay.normal_url(" https://abc.supabase.co/ ") == URL
+    assert relay.normal_url("https://abc.supabase.co/rest/v1/") == URL  # as Supabase shows it
     with pytest.raises(ValueError):
         relay.normal_url("http://abc.supabase.co")
 
@@ -145,6 +146,15 @@ def test_errors_say_what_to_do_and_never_carry_the_secret():
         relay.Link(URL, KEY, SECRET), httpx.Client(transport=httpx.MockTransport(missing))
     )
     with pytest.raises(relay.RelayError, match=r"run relay[.]sql"):
+        api.get()
+
+    def wrong_address(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404, json={})
+
+    api = relay.Api(
+        relay.Link(URL, KEY, SECRET), httpx.Client(transport=httpx.MockTransport(wrong_address))
+    )
+    with pytest.raises(relay.RelayError, match="check the Project URL"):
         api.get()
 
     def down(request: httpx.Request) -> httpx.Response:

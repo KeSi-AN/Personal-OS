@@ -141,10 +141,14 @@ def new_secret() -> bytes:
 
 
 def normal_url(url: str) -> str:
-    u = url.strip().rstrip("/")
-    if not u.startswith("https://"):
+    """The project's address alone: Supabase's API page shows it with /rest/v1/ after it,
+    which the relay adds itself."""
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(url.strip())
+    if parts.scheme != "https" or not parts.netloc:
         raise ValueError("the project URL starts with https://")
-    return u
+    return f"https://{parts.netloc}"
 
 
 # --- Supabase (PostgREST functions) -----------------------------------------------------------
@@ -172,8 +176,10 @@ class Api:
                 why = str(r.json().get("message", ""))[:120]
             except ValueError:
                 why = ""
-            if r.status_code == 404 or "function" in why.lower():
+            if "function" in why.lower():  # PostgREST: "Could not find the function ..."
                 why = "the relay isn't set up in Supabase yet: run relay.sql in its SQL editor"
+            elif r.status_code == 404:
+                why = "nothing at that address: check the Project URL"
             raise RelayError(f"{r.status_code} {why}".strip())
         return r.json() if r.content else None
 
