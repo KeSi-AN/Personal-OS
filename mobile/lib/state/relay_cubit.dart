@@ -22,6 +22,7 @@ class RelayState extends Equatable {
     this.loading = false,
     this.offline = false,
     this.error,
+    this.busy = const {},
   });
 
   final Phase phase;
@@ -34,6 +35,7 @@ class RelayState extends Equatable {
   final bool loading;
   final bool offline; // showing what was saved: Supabase couldn't be reached
   final String? error;
+  final Set<String> busy; // taps waiting for the PC
 
   RelayState copyWith({
     Phase? phase,
@@ -47,6 +49,7 @@ class RelayState extends Equatable {
     bool? offline,
     String? error,
     bool clearError = false,
+    Set<String>? busy,
   }) => RelayState(
     phase: phase ?? this.phase,
     link: link ?? this.link,
@@ -58,6 +61,7 @@ class RelayState extends Equatable {
     loading: loading ?? this.loading,
     offline: offline ?? this.offline,
     error: clearError ? null : (error ?? this.error),
+    busy: busy ?? this.busy,
   );
 
   @override
@@ -71,6 +75,7 @@ class RelayState extends Equatable {
     loading,
     offline,
     error,
+    busy,
   ];
 }
 
@@ -135,6 +140,41 @@ class RelayCubit extends Cubit<RelayState> {
       emit(state.copyWith(loading: false, offline: true, error: e.message));
     }
   }
+
+  /// A tap: asks the PC to do `action` (personal_os/integrations/remote.py)
+  /// and waits for its answer; returns what to show. The PC answers within a
+  /// few seconds while it's on.
+  Future<String> act(String action, [Map<String, Object?> args = const {}]) async {
+    final a = api;
+    if (a == null) return 'Not paired.';
+    emit(state.copyWith(busy: {...state.busy, action}));
+    try {
+      final id = await a.send({
+        'kind': 'do',
+        'action': action,
+        'args': args,
+        'at': DateTime.now().toUtc().toIso8601String(),
+      });
+      for (var i = 0; i < replyWaits; i++) {
+        await Future<void>.delayed(replyPoll);
+        for (final r in await a.read('to_phone', id)) {
+          if ((r.value?['re'] as num?)?.toInt() == id) {
+            await refresh();
+            return '${r.value!['text'] ?? 'Done.'}';
+          }
+        }
+      }
+      return "Your PC hasn't answered: is it on?";
+    } on RelayException catch (e) {
+      return e.message;
+    } finally {
+      if (!isClosed) emit(state.copyWith(busy: {...state.busy}..remove(action)));
+    }
+  }
+
+  /// How long a tap waits for the PC: 25 checks a second apart.
+  static int replyWaits = 25;
+  static Duration replyPoll = const Duration(seconds: 1);
 
   /// Asks the PC for fresh copies (if it's on), then fetches them.
   Future<void> askPc() async {

@@ -1,6 +1,7 @@
 import 'package:donna/models.dart';
 import 'package:donna/state/chat_cubit.dart';
 import 'package:donna/state/relay_cubit.dart';
+import 'package:donna/ui/controls.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,11 +25,15 @@ class TodayPage extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             children: [
               _PcCard(state: s, online: online, now: now, onChat: onChat),
+              if (online) ...[const SizedBox(height: 12), const ControlsCard()],
               if (s.digest != null) ...[
                 const SizedBox(height: 12),
                 _DigestCard(digest: s.digest!, updated: s.updated['digest'], now: now),
               ],
-              if (s.plans != null) ...[const SizedBox(height: 12), _PlansCard(plans: s.plans!)],
+              if (s.plans != null) ...[
+                const SizedBox(height: 12),
+                _PlansCard(plans: s.plans!, online: online),
+              ],
               if (s.digest == null && !s.loading)
                 const Padding(
                   padding: EdgeInsets.all(24),
@@ -91,6 +96,11 @@ class _PcCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(line, style: theme.textTheme.bodyMedium),
+            if (online && st?.battery != null)
+              Text(
+                'Battery ${st!.battery}%${st.charging ? ', charging' : ''}',
+                style: theme.textTheme.bodySmall,
+              ),
             if (state.offline)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -225,9 +235,10 @@ class _Bar extends StatelessWidget {
 String minutesText(int m) => minutes(m);
 
 class _PlansCard extends StatelessWidget {
-  const _PlansCard({required this.plans});
+  const _PlansCard({required this.plans, required this.online});
 
   final Plans plans;
+  final bool online;
 
   @override
   Widget build(BuildContext context) {
@@ -249,6 +260,13 @@ class _PlansCard extends StatelessWidget {
                 leading: const Icon(Icons.alarm),
                 title: Text(r.text),
                 subtitle: r.due == null ? null : Text(fmt.format(r.due!)),
+                trailing: online
+                    ? IconButton(
+                        tooltip: 'Cancel it',
+                        icon: const Icon(Icons.close),
+                        onPressed: () => runOnPc(context, 'cancel_reminder', {'which': r.text}),
+                      )
+                    : null,
               ),
             if (plans.todos.isNotEmpty) ...[
               const Divider(height: 24),
@@ -257,7 +275,16 @@ class _PlansCard extends StatelessWidget {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  leading: const Icon(Icons.check_box_outline_blank),
+                  leading: IconButton(
+                    tooltip: 'Done',
+                    icon: const Icon(Icons.check_box_outline_blank),
+                    onPressed: online
+                        ? () => runOnPc(context, 'todo_done', {
+                            'which': t.title,
+                            'project': t.project,
+                          })
+                        : null,
+                  ),
                   title: Text(t.title),
                   subtitle: t.project.isEmpty ? null : Text(t.project),
                 ),

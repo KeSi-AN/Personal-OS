@@ -45,7 +45,7 @@ KEYRING_KEY = "relay"  # {"url", "key", "secret"} as JSON
 AFTER_KEY = "relay.after"  # the last phone message read
 VERSION = 1
 STALE = timedelta(minutes=10)
-POLL_S = 5.0
+POLL_S = 3.0  # how soon a tap in the app is seen
 STATUS_EVERY_S = 60.0
 SNAPSHOT_EVERY_S = 600.0
 SQL = Path(__file__).with_name("relay.sql")
@@ -286,12 +286,26 @@ class Bridge:
         conn: Callable[[], sqlite3.Connection],
         turn: Callable[[str], tuple[str, str]],
         ready: Callable[[], str],
+        act: Callable[[str, dict[str, Any]], dict[str, Any]] | None = None,
+        extra: Callable[[], dict[str, Any]] | None = None,
     ) -> None:
         self.cfg, self.clock, self.api, self.conn = cfg, clock, api, conn
         self.turn, self.ready = turn, ready
+        self.act = act  # the app's taps (integrations/remote.py)
+        self.extra = extra  # what its controls show: break, music, volume... (remote.state)
         self._last_status = 0.0
         self._last_push = 0.0
         self._hashes: dict[str, str] = {}
+
+    def status(self) -> dict[str, Any]:
+        out = status(self.cfg, self.clock)
+        if self.extra is not None:
+            try:
+                out |= self.extra()
+            except Exception as exc:
+                why = {"exc_type": type(exc).__name__}
+                _log.warning("relay: no control state", extra={"fields": why})
+        return out
 
     def push(self, *, force: bool = False) -> int:
         """Copies that changed since they were last sent; returns how many were sent."""
@@ -313,7 +327,7 @@ class Bridge:
         Returns how many requests were answered."""
         mono = time.monotonic()
         if mono - self._last_status >= STATUS_EVERY_S:
-            self.api.put("status", status(self.cfg, self.clock))
+            self.api.put("status", self.status())
             self._last_status = mono
         if mono - self._last_push >= SNAPSHOT_EVERY_S or not self._last_push:
             self.push()
@@ -335,7 +349,7 @@ class Bridge:
         kind = str(msg.get("kind", ""))
         if kind == "refresh":
             self.push(force=True)
-            self.api.put("status", status(self.cfg, self.clock))
+            self.api.put("status", self.status())
             return {"text": "Up to date.", "silent": True}
         try:
             at = datetime.fromisoformat(created)
@@ -349,6 +363,19 @@ class Bridge:
                             "want it.", "late": True}  # fmt: skip
         if kind == "ready":
             return {"text": self.ready()}
+        if kind == "do":
+            from personal_os.integrations import remote
+
+            action = str(msg.get("action", ""))
+            raw = msg.get("args")
+            args: dict[str, Any] = raw if isinstance(raw, dict) else {}
+            if self.act is None or not remote.allowed(action):
+                return {"text": "Not something the app can do.", "ok": False, "control": action}
+            result = self.act(action, args)
+            self.api.put("status", self.status())  # the app sees the change at once
+            self._last_status = time.monotonic()
+            self._last_push = 0.0  # reminders, to-dos, projects: sent on the next round
+            return {**result, "control": action}
         if kind == "chat":
             text = str(msg.get("text", "")).strip()[:1000]
             if not text:

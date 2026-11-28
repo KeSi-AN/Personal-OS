@@ -569,9 +569,36 @@ class Daemon:
             return relay.Bridge(
                 cfg, self.clock, held["api"], lambda: open_db(cfg.db_path),
                 lambda text: self._remote_turn(cfg, text, "app"), lambda: self._remote_ready(cfg),
+                self._remote_do, self._remote_state,
             )  # fmt: skip
 
         relay.run(bridge_for, self.stop_event.is_set)
+
+    def _remote_do(self, action: str, args: dict[str, Any]) -> dict[str, Any]:
+        """A tap in the Donna app (integrations/remote.py)."""
+        from personal_os.integrations import remote
+
+        cfg = self._fresh_config()
+        conn = open_db(cfg.db_path)
+        try:
+            return remote.do(
+                action, args, executor=self._remote_executor(cfg, conn), conn=conn,
+                clock=self.clock, ready=lambda: self._remote_ready(cfg),
+                gpu=lambda: threading.Thread(target=self._apply_gpu, name="pos-gpu",
+                                             daemon=True).start(),
+            )  # fmt: skip
+        finally:
+            conn.close()
+
+    def _remote_state(self) -> dict[str, Any]:
+        from personal_os.integrations import remote
+
+        cfg = self._fresh_config()
+        conn = open_db(cfg.db_path)
+        try:
+            return remote.state(cfg, conn, self.clock)
+        finally:
+            conn.close()
 
     def _remote_executor(self, cfg: Config, conn: Any) -> Any:
         """An executor for a turn from your phone: nobody is at the PC to say yes, so anything

@@ -89,7 +89,7 @@ class ChatCubit extends Cubit<ChatState> {
     final items =
         <ChatItem>[
           for (final m in _sent)
-            if (m.value != null && m.value!['kind'] != 'refresh')
+            if (m.value != null && m.value!['kind'] != 'refresh' && m.value!['kind'] != 'do')
               ChatItem(
                 id: m.id,
                 mine: true,
@@ -102,7 +102,7 @@ class ChatCubit extends Cubit<ChatState> {
                     DateTime.now().difference(m.createdAt) < const Duration(minutes: 10),
               ),
           for (final r in _replies)
-            if (r.value != null && r.value!['silent'] != true)
+            if (r.value != null && r.value!['silent'] != true && r.value!['control'] == null)
               ChatItem(
                 id: r.id,
                 mine: false,

@@ -8,6 +8,9 @@ import 'package:donna/ui/today_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Today on the left, Donna in the middle, Projects on the right.
+const chatTab = 1;
+
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -34,7 +37,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _refresh();
-      if (_tab == 2) _chat.open();
+      if (_tab == chatTab) _chat.open();
     } else if (state == AppLifecycleState.paused) {
       _chat.pause();
     }
@@ -50,7 +53,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   void _select(int i) {
     setState(() => _tab = i);
-    if (i == 2) {
+    if (i == chatTab) {
       _chat.open();
     } else {
       _chat.pause();
@@ -77,7 +80,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    const titles = ['Today', 'Projects', 'Donna'];
+    const titles = ['Today', 'Donna', 'Projects'];
     return BlocProvider.value(
       value: _chat,
       child: Scaffold(
@@ -95,18 +98,30 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         body: IndexedStack(
           index: _tab,
           children: [
-            TodayPage(onChat: () => _select(2)),
-            const ProjectsPage(),
+            TodayPage(onChat: () => _select(chatTab)),
             const ChatPage(),
+            const ProjectsPage(),
           ],
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,
           onDestinationSelected: _select,
           destinations: const [
-            NavigationDestination(icon: Icon(Icons.today_outlined), label: 'Today'),
-            NavigationDestination(icon: Icon(Icons.folder_outlined), label: 'Projects'),
-            NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: 'Donna'),
+            NavigationDestination(
+              icon: Icon(Icons.today_outlined),
+              selectedIcon: Icon(Icons.today),
+              label: 'Today',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.auto_awesome_outlined),
+              selectedIcon: Icon(Icons.auto_awesome),
+              label: 'Donna',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.folder_outlined),
+              selectedIcon: Icon(Icons.folder),
+              label: 'Projects',
+            ),
           ],
         ),
       ),

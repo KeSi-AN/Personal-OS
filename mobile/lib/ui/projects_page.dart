@@ -1,5 +1,6 @@
 import 'package:donna/models.dart';
 import 'package:donna/state/relay_cubit.dart';
+import 'package:donna/ui/controls.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -96,6 +97,36 @@ class ProjectPage extends StatelessWidget {
                 label: Text(p.github.replaceFirst('https://', '')),
               ),
             ),
+          BlocBuilder<RelayCubit, RelayState>(
+            builder: (context, s) => s.status?.onlineAt(DateTime.now()) ?? false
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ActionChip(
+                          avatar: const Icon(Icons.play_circle_outline, size: 18),
+                          label: const Text('Resume on PC'),
+                          onPressed: s.busy.contains('project_resume')
+                              ? null
+                              : () => runOnPc(context, 'project_resume', {'project': p.name}),
+                        ),
+                        ActionChip(
+                          avatar: const Icon(Icons.add_task, size: 18),
+                          label: const Text('To-do'),
+                          onPressed: () => addTodo(context, project: p.name),
+                        ),
+                        ActionChip(
+                          avatar: const Icon(Icons.edit_note, size: 18),
+                          label: const Text('Note'),
+                          onPressed: () => addNote(context, p.name),
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
           const SizedBox(height: 16),
           Card(
             child: Padding(

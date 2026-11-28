@@ -67,6 +67,15 @@ class _PairPageState extends State<PairPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (!_scanning)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Image.asset(
+                    'assets/icon.png',
+                    height: 88,
+                    alignment: Alignment.centerLeft,
+                  ),
+                ),
               Text('Pair with your PC', style: theme.textTheme.headlineSmall),
               const SizedBox(height: 8),
               const Text(

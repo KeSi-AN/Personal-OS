@@ -2,13 +2,20 @@
 
 Donna, your Personal OS, on your Android phone, from anywhere:
 
-- **Today**: is your PC on, your briefing, the last 24 hours (time by category and project),
-  reminders and to-dos. **Get ready for work** turns on work mode, opens your work apps and loads
-  the model, so the PC is ready when you sit down.
+- **Today**: is your PC on (and its battery), and its controls with a tap, no words needed:
+  - **mode**: work, gaming, chill; **take a break** (5 min to an hour: Donna goes quiet and
+    won't nudge you), or no nudges for 30 minutes
+  - **music**: what's playing, previous, play/pause, next; **volume** slider and mute
+  - **lock** the PC, **capture** on/off, **keep the model on the GPU**, **sync projects**
+  - **get ready for work**: work mode, your work apps, the model loaded
+  - a **reminder** (in 10 min to 2 h, or at a time) or a **to-do** (in a project)
+
+  then your briefing, the last 24 hours (time by category and project), and what's coming up:
+  cancel a reminder or tick off a to-do from the list.
+- **Donna** (the middle tab): chat with her as you would at the desk ("what's next on
+  shop-app", "remind me at 6 to call mum").
 - **Projects**: what each is, its GitHub link, when you last worked on it, what's in progress and
-  what's next.
-- **Donna**: chat with her as you would at the desk ("what's next on shop-app", "pause music",
-  "remind me at 6 to call mum").
+  what's next; **resume** it on the PC (its sources reopened), add a **to-do** or a **note**.
 
 With the PC off you still see its last copy (the app says how old it is); chat and work mode need
 it on. Everything goes through your own Supabase project, end-to-end encrypted: see
@@ -42,4 +49,6 @@ a Play Store build needs a release key (see shop_app's `android/key.properties` 
 | `lib/relay/` | the protocol: keys and sealing (`crypto.dart`), the pairing (`link.dart`), Supabase calls (`api.dart`), what's kept on the phone (`store.dart`) |
 | `lib/state/` | `RelayCubit` (pairing, the PC's copies, the cache), `ChatCubit` (messages, polled every 3 s while open) |
 | `lib/ui/` | the pair, Today, Projects and chat screens |
-| `test/` | the protocol against Personal OS's own test vector, the state with a fake Supabase, every screen rendered |
+| `lib/ui/controls.dart` | the taps: mode, break, music, volume, PC switches, reminder and to-do dialogs |
+| `tool/make_icon.py` | draws the app icon (`uv run python mobile/tool/make_icon.py` from Personal-OS) |
+| `test/` | the protocol against Personal OS's own test vector, the state and taps with a fake Supabase and PC, every screen rendered |

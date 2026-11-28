@@ -61,9 +61,20 @@ void main() {
     });
     await tester.pumpWidget(BlocProvider.value(value: relay, child: const DonnaApp()));
     await tester.pump();
-    expect(find.text('Good evening'), findsOneWidget);
     expect(find.text('Get ready for work'), findsOneWidget);
     expect(find.textContaining('work mode'), findsWidgets);
+    expect(find.text('Take a break'), findsOneWidget);
+    server.pc = (tap) async => {'ok': true, 'text': 'Gaming mode.'};
+    RelayCubit.replyPoll = const Duration(milliseconds: 5);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Gaming')); // the PC's round trip runs on real time
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    });
+    await tester.pump();
+    expect(find.text('Gaming mode.'), findsOneWidget); // the PC's answer, at the bottom
+    await tester.scrollUntilVisible(find.text('Good evening'), 300);
+    expect(find.text('Good evening'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Coming up'), 300);
 
     await tester.tap(tab('Projects'));
     await tester.pump();
@@ -83,7 +94,7 @@ void main() {
     });
     await tester.pump();
     expect(find.text('what is shop-app'), findsOneWidget);
-    expect(server.toPc, hasLength(1));
+    expect(server.toPc, hasLength(2)); // the tap, then the chat
     await tester.pumpWidget(const SizedBox()); // stop the timers
     dir.deleteSync(recursive: true);
   });

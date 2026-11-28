@@ -270,3 +270,92 @@ def test_the_pairing_page_is_on_the_pc_only(home: Path, config: Config,
 
     phone = TestClient(create_app(site.state, lan=True), base_url="http://192.168.1.20:47822")
     assert phone.get("/relay/pair").status_code in (401, 403)
+
+
+# --- the app's taps (integrations/remote.py) ---------------------------------------------------
+
+
+def remote_env(home: Path, config: Config) -> Any:
+    from tests.test_actions import Env
+
+    return Env(home, config)
+
+
+def tap(env: Any, action: str, **args: Any) -> dict[str, Any]:
+    from personal_os.integrations import remote
+
+    return remote.do(action, args, executor=env.ex, conn=env.conn, clock=env.clock,
+                     ready=lambda: "Work mode is on.")  # fmt: skip
+
+
+def test_taps_switch_modes_take_breaks_and_pause_capture(home: Path, config: Config):
+    from personal_os.core import modes, nudge, pause
+    from personal_os.integrations import remote
+    from personal_os.voice import rest
+
+    env = remote_env(home, config)
+    rt = env.config.runtime_dir
+    assert tap(env, "set_mode", mode="gaming")["ok"] and modes.current(rt) == "gaming"
+    r = tap(env, "break", minutes=15)
+    assert r["ok"] and r["text"].startswith("Break till") and rest.resting(rt)
+    assert not nudge.due(rt, env.clock.now() + timedelta(minutes=10))
+    assert tap(env, "end_rest")["ok"] and not rest.resting(rt)
+    assert tap(env, "pause_capture", minutes=30)["text"] == "Capture paused for 30 minutes."
+    assert pause.is_paused(env.conn, env.clock)
+    st = remote.state(env.config, env.conn, env.clock)
+    assert st["mode"] == "gaming" and st["capture_paused"]
+    assert tap(env, "resume_capture")["ok"] and not pause.is_paused(env.conn, env.clock)
+    assert tap(env, "ready")["text"] == "Work mode is on."
+
+
+def test_taps_add_reminders_and_todos_through_the_executor(home: Path, config: Config):
+    from personal_os.actions import reminders
+
+    env = remote_env(home, config)
+    assert tap(env, "set_reminder", text="call mum", minutes=30)["ok"]
+    assert [r.text for r in reminders.pending(env.conn)] == ["call mum"]
+    assert tap(env, "todo_add", text="test printers", sneaky="x")["ok"]  # unknown args dropped
+    assert tap(env, "cancel_reminder", which="mum")["ok"] and reminders.pending(env.conn) == []
+    logged = env.conn.execute(
+        "SELECT COUNT(DISTINCT action_id) FROM action_audit WHERE tool = 'set_reminder'"
+    ).fetchone()
+    assert logged[0] == 1  # logged like any action
+
+
+def test_only_listed_actions_run_and_nothing_that_needs_a_yes(home: Path, config: Config):
+    from personal_os.integrations import remote
+
+    env = remote_env(home, config)
+    for action in ("delete_path", "run_command", "run_shell", "git_commit", "browser_act"):
+        assert not remote.allowed(action)
+        assert tap(env, action)["ok"] is False
+    env.ex.confirmer = lambda _p: False
+    env.ex.config = env.config.model_copy(update={"actions": env.config.actions.model_copy(
+        update={"confirm_tools": ["lock_screen"]})})  # fmt: skip
+    r = tap(env, "lock_screen")
+    assert r == {"ok": False, "text": "That needs your yes at the PC."}
+
+
+def test_a_tap_through_the_relay_sends_the_new_status_at_once(home: Path, config: Config):
+    rig = Rig(home, config)
+    done: list[tuple[str, dict[str, Any]]] = []
+    rig.bridge.act = lambda a, args: done.append((a, args)) or {"ok": True, "text": "Gaming mode."}
+    rig.bridge.extra = lambda: {"mode": "gaming", "volume": 30}
+    rig.api.send("to_pc", {"kind": "do", "action": "set_mode", "args": {"mode": "gaming"}})
+    rig.api.send("to_pc", {"kind": "do", "action": "delete_path", "args": {"path": "C:/"}})
+    rig.bridge.tick()
+    assert done == [("set_mode", {"mode": "gaming"})]
+    r = rig.replies()
+    assert r[0]["control"] == "set_mode" and r[0]["ok"]
+    assert r[1]["ok"] is False and r[1]["text"] == "Not something the app can do."
+    assert rig.api.get()["status"][0]["volume"] == 30
+
+
+def test_the_app_sends_reminder_times_the_tool_reads(home: Path, config: Config):
+    from personal_os.actions import reminders
+
+    env = remote_env(home, config)
+    assert tap(env, "set_reminder", text="stand up", at="17:30")["ok"]
+    due = reminders.pending(env.conn)[0].due.astimezone()
+    assert (due.hour, due.minute) == (17, 30)
+    assert tap(env, "todo_add", text="ship the app", project="", at="18:05")["ok"]

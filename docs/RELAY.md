@@ -11,7 +11,7 @@ Supabase being able to read anything (ADR-098). The PC side is
  every minute: status   ──put──▶  relay_snapshots     ◀──get──   Today, Projects (cached
  every 10 min: digest,            (one sealed copy                 on the phone: readable
    projects, plans                 per kind)                        with no internet)
- every 5 s: read        ◀─read──  relay_messages      ◀──send──  chat, "get ready", refresh
+ every 3 s: read        ◀─read──  relay_messages      ◀──send──  chat, "get ready", refresh
  reply                  ──send──▶  (3 days, 500 max)  ──read──▶  Donna's replies
 ```
 
@@ -46,8 +46,18 @@ data, so a copy can't be moved to another slot unnoticed. `tests/test_relay.py` 
 | `projects` | each project's brief: about, GitHub, last worked, in progress, blockers, next, to-dos, time this week | same |
 | `plans` | pending reminders, open to-dos | same |
 
-Messages to the PC: `{kind: "chat", text, at}`, `{kind: "ready", at}`, `{kind: "refresh", at}`.
-Replies: `{re: <message id>, text, details?, late?, silent?, at}`. A request more than 10
+Messages to the PC: `{kind: "chat", text, at}`, `{kind: "ready", at}`, `{kind: "refresh", at}`,
+and taps: `{kind: "do", action, args, at}`. Replies: `{re: <message id>, text, details?, late?,
+silent?, ok?, control?, at}`; a tap's reply carries `control` (the action) and the PC puts a
+fresh `status` before answering, so the app shows the change at once.
+
+The taps (`personal_os/integrations/remote.py`) are an allowlist: `set_mode`, `music`, `media`,
+`set_volume`, `set_brightness`, `lock_screen`, `set_reminder`, `cancel_reminder`, `todo_add`,
+`todo_done`, `project_note`, `open_app`, `close_app`, `project_resume`, `end_rest` (each through
+the executor, with only its listed arguments), and `break` (Donna quiet and no nudges),
+`snooze_nudges`, `pause_capture`, `resume_capture`, `keep_on_gpu`, `sync_projects`, `ready`.
+The `status` also says what the controls show: break and nudge snooze ends, capture paused,
+keep on GPU, now playing, volume, battery, how many reminders. A request more than 10
 minutes old when the PC reads it (it was off or asleep) is answered with `late: true` and not
 acted on. From the phone Donna does only what needs no yes.
 

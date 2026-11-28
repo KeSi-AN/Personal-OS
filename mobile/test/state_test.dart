@@ -24,6 +24,10 @@ class FakeSupabase {
   final toPhone = <Map<String, Object?>>[];
   bool down = false;
 
+  /// The PC: answers a tap ({"kind": "do", ...}) as Personal OS would; null:
+  /// the PC is off.
+  Future<Map<String, Object?>> Function(Map<String, dynamic> tap)? pc;
+
   Future<void> put(String kind, Object value, {DateTime? at}) async => rows.add({
     'kind': kind,
     'body': await RelayCrypto.seal(link.key, kind, value),
@@ -48,7 +52,21 @@ class FakeSupabase {
           'body': a['p_body'],
           'created_at': DateTime.now().toUtc().toIso8601String(),
         });
-        return http.Response('${toPc.length}', 200);
+        final id = toPc.length;
+        final sent = await RelayCrypto.unseal(link.key, 'to_pc', a['p_body'] as String);
+        if (pc != null && sent is Map<String, dynamic> && sent['kind'] == 'do') {
+          final answer = await pc!(sent);
+          toPhone.add({
+            'id': 1000 + id,
+            'body': await RelayCrypto.seal(link.key, 'to_phone', {
+              're': id,
+              'control': sent['action'],
+              ...answer,
+            }),
+            'created_at': DateTime.now().toUtc().toIso8601String(),
+          });
+        }
+        return http.Response('$id', 200);
       case 'relay_read':
         final list = a['p_direction'] == 'to_pc' ? toPc : toPhone;
         return http.Response(
@@ -213,6 +231,50 @@ void main() {
     expect(chat.state.waiting, isFalse);
     expect(chat.state.items.last.details, contains('Next: labels'));
     await chat.close();
+  });
+
+  test('a tap runs on the PC and the new state shows', () async {
+    RelayCubit.replyPoll = const Duration(milliseconds: 5);
+    await server.put('status', {'at': DateTime.now().toUtc().toIso8601String(), 'mode': 'work'});
+    server.pc = (tap) async {
+      expect(tap['action'], 'set_mode');
+      server.rows.clear();
+      await server.put('status', {
+        'at': DateTime.now().toUtc().toIso8601String(),
+        'mode': tap['args']['mode'],
+        'break_until': DateTime.now().add(const Duration(minutes: 15)).toUtc().toIso8601String(),
+        'music': {'title': 'bad luck', 'artist': 'x', 'playing': true},
+        'volume': 30,
+        'battery': {'percent': 81, 'charging': true},
+      });
+      return {'ok': true, 'text': 'Gaming mode.'};
+    };
+    final c = cubit();
+    await c.start();
+    await c.pair(pairing);
+    expect(await c.act('set_mode', {'mode': 'gaming'}), 'Gaming mode.');
+    final st = c.state.status!;
+    expect(st.mode, 'gaming');
+    expect(st.onBreakAt(DateTime.now()), isTrue);
+    expect(st.music!.title, 'bad luck');
+    expect((st.volume, st.battery, st.charging), (30, 81, true));
+    expect(c.state.busy, isEmpty);
+    // the tap and its answer stay out of the chat
+    final chat = ChatCubit(c.api!);
+    await chat.poll();
+    expect(chat.state.items, isEmpty);
+    await chat.close();
+  });
+
+  test("a tap the PC doesn't answer says so", () async {
+    RelayCubit.replyPoll = const Duration(milliseconds: 1);
+    RelayCubit.replyWaits = 3;
+    final c = cubit();
+    await c.start();
+    await c.pair(pairing);
+    expect(await c.act('lock_screen'), "Your PC hasn't answered: is it on?");
+    expect(c.state.busy, isEmpty);
+    RelayCubit.replyWaits = 25;
   });
 
   test('formatting', () {
