@@ -1,9 +1,12 @@
 # Donna on your phone
 
-Three ways, depending on where you are and whether the PC is on.
+Four ways, depending on where you are and whether the PC is on. The **Donna app** (`mobile/`,
+set up in [mobile/README.md](../mobile/README.md)) covers all of it; Telegram is the
+no-install alternative.
 
 | | PC on, same Wi-Fi | PC on, anywhere | PC off |
 |---|---|---|---|
+| **Donna app** (your Supabase, end-to-end encrypted, ADR-098) | ✅ chat, work mode, today, projects | ✅ same | ✅ the PC's last copy of today, projects, plans |
 | **Dashboard on the phone** (Settings → Phone on the same Wi-Fi) | ✅ today, projects, the brief, ask | ❌ | ❌ |
 | **Telegram chat** (your own bot) | ✅ | ✅ ask anything, "activate work mode" | ❌ (answered when it's back, and not acted on late) |
 | **Telegram digest** (`telegram.push`) | ✅ | ✅ | ✅ the last ones sent stay in the chat |

@@ -244,3 +244,10 @@ enabled = false
 push = false               # the digest (briefing, last 24 hours, your projects) at push_at
 push_at = ["08:30", "21:00"]
 
+[relay]
+# The Donna app on your phone (mobile/), anywhere, through your own Supabase project: the PC
+# keeps an encrypted copy of your digest, projects and plans there for the app to read even
+# when the PC is off, and answers the app's chat while it's on. End-to-end encrypted with a
+# key only your PC and phone have (docs/RELAY.md). Set up with `personal-os relay setup`.
+enabled = false
+

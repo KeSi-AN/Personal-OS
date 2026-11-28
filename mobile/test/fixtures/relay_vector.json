@@ -1,0 +1,10 @@
+{
+  "secret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+  "token": "24b6e8771b30f6ec6fb65255056fa9a63cf7a87ba0489acc06a74aa3e0f648c6",
+  "aad": "to_phone",
+  "plain": {
+    "text": "Work mode is on. ✓",
+    "re": 7
+  },
+  "body": "ytop8sfPqN2+54bLX+c19gvECMI0JR/MBN5NuaKIxw3nLPmEWPXeVMp+7kP705SqvGmxzwpGRaXMMzER/6BpNdsY"
+}

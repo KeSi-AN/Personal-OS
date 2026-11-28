@@ -177,6 +177,7 @@ class Daemon:
             threading.Thread(target=self._apply_gpu, kwargs={"quiet": True}, daemon=True).start()
         if self.interfaces:  # idles until you turn Telegram on (ADR-097)
             threading.Thread(target=self._telegram_loop, name="pos-telegram", daemon=True).start()
+            threading.Thread(target=self._relay_loop, name="pos-relay", daemon=True).start()
         try:
             await self._control_loop()
         finally:
@@ -550,6 +551,28 @@ class Daemon:
 
         telegram.run(bridge_for, self.stop_event.is_set)
 
+    def _relay_loop(self) -> None:
+        """The Donna app's relay (integrations/relay.py, ADR-098): idle until you set it up."""
+        from personal_os.integrations import relay
+
+        held: dict[str, Any] = {}
+
+        def bridge_for() -> relay.Bridge | None:
+            cfg = self._fresh_config()
+            if not cfg.relay.enabled:
+                return None
+            link = relay.load_link()
+            if link is None:
+                return None
+            if held.get("link") != link:
+                held["link"], held["api"] = link, relay.Api(link)
+            return relay.Bridge(
+                cfg, self.clock, held["api"], lambda: open_db(cfg.db_path),
+                lambda text: self._remote_turn(cfg, text, "app"), lambda: self._remote_ready(cfg),
+            )  # fmt: skip
+
+        relay.run(bridge_for, self.stop_event.is_set)
+
     def _remote_executor(self, cfg: Config, conn: Any) -> Any:
         """An executor for a turn from your phone: nobody is at the PC to say yes, so anything
         that would ask is declined (tiers 0 and 1 still run)."""
@@ -560,7 +583,7 @@ class Daemon:
         return Executor(cfg, conn, self.clock, build_registry(cfg), default_desktop(),
                         lambda _prompt: False, provider=self.llm)  # fmt: skip
 
-    def _remote_turn(self, cfg: Config, text: str) -> tuple[str, str]:
+    def _remote_turn(self, cfg: Config, text: str, source: str = "telegram") -> tuple[str, str]:
         from personal_os.actions import agent
         from personal_os.core import ready
 
@@ -570,8 +593,8 @@ class Daemon:
             if self.llm is None:  # no model: the rules that need none still answer
                 if ready.asked(text):
                     return ready.get_ready(ex), ""
-                return "The local model is off, so from here I can do /brief and /ready.", ""
-            r = agent.chat_turn(text, ex, self.llm, source="telegram")
+                return "The local model is off, so from here I can only get work ready.", ""
+            r = agent.chat_turn(text, ex, self.llm, source=source)
         finally:
             conn.close()
         reply = r.reply or "Done."

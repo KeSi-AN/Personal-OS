@@ -282,6 +282,13 @@ class TelegramConfig(_Section):
         return v
 
 
+class RelayConfig(_Section):
+    """The Donna app on your phone through your own Supabase project, end-to-end encrypted
+    (integrations/relay.py, ADR-098). Off until `personal-os relay setup`."""
+
+    enabled: bool = False
+
+
 class Config(_Section):
     data_dir: Path
     watched_roots: list[Path] = []
@@ -299,6 +306,7 @@ class Config(_Section):
     music: MusicConfig = MusicConfig()
     projects: ProjectsConfig = ProjectsConfig()
     telegram: TelegramConfig = TelegramConfig()
+    relay: RelayConfig = RelayConfig()
 
     @property
     def db_path(self) -> Path:

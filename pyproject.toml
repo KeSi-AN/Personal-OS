@@ -33,6 +33,7 @@ dependencies = [
     "winrt-runtime>=4.1",
     "winrt-windows-media-control>=3",
     "winrt-windows-foundation>=3",
+    "segno>=1.6.6",
 ]
 
 [project.scripts]

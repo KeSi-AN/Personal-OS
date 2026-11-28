@@ -700,6 +700,9 @@ SETTINGS = {
     "api.lan.enabled": ("Phone", "Phone on the same Wi-Fi",
                         "The dashboard on your phone at home; pair it under Privacy. "
                         "Applies after a restart", "bool"),
+    "relay.enabled": ("Phone", "Donna app, anywhere",
+                      "The phone app through your Supabase, end-to-end encrypted: chat while "
+                      "the PC is on, your digest and projects when it's off", "bool"),
     "telegram.enabled": ("Phone", "Telegram",
                          "Chat with Donna from anywhere while this PC is on, through your own bot",
                          "bool"),
@@ -786,6 +789,7 @@ def settings_page(state: Any, conn: sqlite3.Connection) -> str:
             f"<div class='row'><div class='grow'><b>{e(label)}</b><div class='small muted'>{e(hint)}</div></div>{ctrl}</div>"
         )  # fmt: skip
     cards["Projects"].append(_sync_row(conn))
+    cards["Phone"].append(relay_rows())
     cards["Phone"].append(telegram_rows(conn))
     browsers = control.connected(state.config.runtime_dir)
     classic = "".join(
@@ -805,6 +809,38 @@ def settings_page(state: Any, conn: sqlite3.Connection) -> str:
         f"<div class='card wide'><h2>Privacy, memory and more</h2>{classic}</div></div>"
     )  # fmt: skip
     return shell("Settings", "/settings", body)
+
+
+def relay_rows() -> str:
+    from personal_os.integrations import relay
+
+    if relay.load_link() is None:
+        return ("<div class='row small muted'>Donna app not set up. In a terminal: "
+                "<code>personal-os relay setup</code> (your own Supabase project, docs/RELAY.md).</div>")  # fmt: skip
+    return ("<div class='row'><div class='grow small'>Relay set up.</div>"
+            "<a href='/relay/pair'>Pair the Donna app</a></div>")  # fmt: skip
+
+
+def relay_pair_page() -> str:
+    """The pairing QR code: on this PC only (the phone routes never include it)."""
+    import segno
+
+    from personal_os.integrations import relay
+
+    link = relay.load_link()
+    if link is None:
+        body = "<h1>Pair the Donna app</h1><p>Set up the relay first: <code>personal-os relay setup</code>.</p>"
+        return shell("Pair the app", "/settings", body)
+    svg = segno.make(link.pairing(), error="m").svg_inline(scale=6, dark="#000", light="#fff")
+    body = (
+        "<p class='small'><a href='/settings'>← Settings</a></p><h1>Pair the Donna app</h1>"
+        "<p class='sub'>In the app: Pair → Scan, and point it here. This code is your key: "
+        "don't share a picture of it.</p>"
+        f"<div class='card' style='display:inline-block;background:#fff;padding:16px'>{svg}</div>"
+        "<p class='small muted'>A new key (the paired phone stops working): "
+        "<code>personal-os relay pair --new</code></p>"
+    )  # fmt: skip
+    return shell("Pair the app", "/settings", body)
 
 
 def telegram_rows(conn: sqlite3.Connection) -> str:
@@ -1046,6 +1082,10 @@ def register(
             return {"message": f"{label}: {'on' if value else 'off'}."}
         state.config = set_value(body.key, value, state.home)
         return {"message": f"{label}: saved."}
+
+    @app.get("/relay/pair", response_class=HTMLResponse)
+    def v2_relay_pair() -> str:
+        return relay_pair_page()
 
     @app.post("/api/v2/telegram/pair")
     def v2_telegram_pair() -> dict[str, Any]:

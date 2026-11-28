@@ -389,11 +389,12 @@ from personal_os.interfaces import (  # noqa: E402
     cli_ops,
     cli_phase7,
     cli_projects,
+    cli_relay,
     cli_telegram,
     cli_ui,
 )
 
-_ = (cli_actions, cli_context, cli_ops, cli_phase7, cli_projects, cli_telegram, cli_ui)
+_ = (cli_actions, cli_context, cli_ops, cli_phase7, cli_projects, cli_relay, cli_telegram, cli_ui)
 
 if __name__ == "__main__":
     main()
